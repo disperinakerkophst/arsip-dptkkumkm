@@ -1,7 +1,6 @@
 'use client';
 import { useState, useEffect, useRef } from 'react';
-import { databases, DATABASE_ID, COLLECTION_SURAT_ID, COLLECTION_AUDIT_ID, COLLECTION_USERS_ID, COLLECTION_JENIS_ID, COLLECTION_KLASIFIKASI_ID } from '@/lib/appwrite';
-import { Query } from 'appwrite';
+import { getList, getItem, deleteItem, NODE_SURAT, NODE_AUDIT, NODE_USERS, NODE_JENIS } from '@/lib/firebase';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
@@ -58,8 +57,6 @@ export default function Home() {
   const [dashboardStats, setDashboardStats] = useState({ tahunIni: 0, bulanIni: 0, hariIni: 0, lastNumber: '-', loading: true });
   const [activities, setActivities] = useState([]);
   const [pieData, setPieData] = useState([]);
-  const [bookingAlert, setBookingAlert] = useState(0);
-  const [statusFilter, setStatusFilter] = useState('all'); // 'all', 'complete', 'booking'
   const [jenisOptions, setJenisOptions] = useState([{ label: 'Semua Jenis', value: '' }]);
   const [showFilters, setShowFilters] = useState(false);
   const [jenisMap, setJenisMap] = useState({});
@@ -75,44 +72,51 @@ export default function Home() {
   const fetchDashboardData = async () => {
     try {
       const now = new Date();
-      const startOfYear = new Date(now.getFullYear(), 0, 1).toISOString();
-      const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
-      const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
+      const startOfYearMs = new Date(now.getFullYear(), 0, 1).getTime();
+      const startOfMonthMs = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+      const startOfDayMs = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
 
-      const [resTahun, resBulan, resHari, resLastNum, actRes, allDocs, saRes, configJenis] = await Promise.all([
-        databases.listDocuments(DATABASE_ID, COLLECTION_SURAT_ID, [Query.greaterThanEqual('tanggalSurat', startOfYear), Query.limit(1)]),
-        databases.listDocuments(DATABASE_ID, COLLECTION_SURAT_ID, [Query.greaterThanEqual('tanggalSurat', startOfMonth), Query.limit(1)]),
-        databases.listDocuments(DATABASE_ID, COLLECTION_SURAT_ID, [Query.greaterThanEqual('tanggalSurat', startOfDay), Query.limit(1)]),
-        databases.listDocuments(DATABASE_ID, COLLECTION_SURAT_ID, [Query.orderDesc('noUrut'), Query.limit(1)]),
-        databases.listDocuments(DATABASE_ID, COLLECTION_AUDIT_ID, [Query.orderDesc('$createdAt'), Query.limit(20)]),
-        databases.listDocuments(DATABASE_ID, COLLECTION_SURAT_ID, [Query.greaterThanEqual('tanggalSurat', startOfYear), Query.limit(500)]),
-        databases.listDocuments(DATABASE_ID, COLLECTION_USERS_ID, [Query.startsWith('role', 'superadmin'), Query.limit(100)]).catch(() => ({ documents: [] })),
-        databases.listDocuments(DATABASE_ID, COLLECTION_JENIS_ID, [Query.limit(100)]).catch(() => ({ documents: [] }))
+      const [allSurat, allAudit, allUsers, configJenis] = await Promise.all([
+        getList(NODE_SURAT),
+        getList(NODE_AUDIT).catch(() => []),
+        getList(NODE_USERS).catch(() => []),
+        getList(NODE_JENIS).catch(() => [])
       ]);
 
-      if (configJenis.documents.length > 0) {
-        const newOptions = [{ label: 'Semua Jenis', value: '' }, ...configJenis.documents.map(d => ({ label: `${d.label} (${d.code})`, value: d.code }))];
+      if (configJenis.length > 0) {
+        const newOptions = [{ label: 'Semua Jenis', value: '' }, ...configJenis.map(d => ({ label: `${d.label} (${d.code})`, value: d.code }))];
         const newMap = {};
-        configJenis.documents.forEach(d => { newMap[d.code] = d.label; });
+        configJenis.forEach(d => { newMap[d.code] = d.label; });
         setJenisOptions(newOptions);
         setJenisMap(newMap);
       }
 
       // Parse nama superadmin (Format: Username|DisplayName|Email|Password)
-      const saInfo = saRes.documents.map(d => {
+      const saUsers = allUsers.filter(u => (u.role || '').startsWith('superadmin'));
+      const saInfo = saUsers.map(d => {
         const parts = (d.nama || '').split('|');
         return parts.length >= 4 ? [parts[0], parts[1]] : [d.nama];
       }).flat();
 
+      const yearDocs = allSurat.filter(doc => doc.tanggalSurat && new Date(doc.tanggalSurat).getTime() >= startOfYearMs);
+      const monthDocs = allSurat.filter(doc => doc.tanggalSurat && new Date(doc.tanggalSurat).getTime() >= startOfMonthMs);
+      const dayDocs = allSurat.filter(doc => doc.tanggalSurat && new Date(doc.tanggalSurat).getTime() >= startOfDayMs);
+
+      const sortedByNoUrut = [...allSurat].sort((a, b) => String(b.noUrut || '').localeCompare(String(a.noUrut || '')));
+
       setDashboardStats({
-        tahunIni: resTahun.total,
-        bulanIni: resBulan.total,
-        hariIni: resHari.total,
-        lastNumber: resLastNum.documents.length > 0 ? resLastNum.documents[0].nomorSurat : '-',
+        tahunIni: yearDocs.length,
+        bulanIni: monthDocs.length,
+        hariIni: dayDocs.length,
+        lastNumber: sortedByNoUrut.length > 0 ? sortedByNoUrut[0].nomorSurat : '-',
         loading: false
       });
+
+      const sortedAudit = [...allAudit]
+        .sort((a, b) => new Date(b.$createdAt || b.tanggal || 0) - new Date(a.$createdAt || a.tanggal || 0))
+        .slice(0, 20);
       
-      const filteredActivities = actRes.documents
+      const filteredActivities = sortedAudit
         .filter(act => {
           // Jika user adalah pembuat_surat (Pencatat), sembunyikan aktivitas superadmin
           if (role === 'pembuat_surat') {
@@ -125,41 +129,11 @@ export default function Home() {
       setActivities(filteredActivities);
 
       let typeCounts = {};
-      allDocs.documents.forEach(doc => {
+      yearDocs.forEach(doc => {
         if (doc.jenisSurat) typeCounts[doc.jenisSurat] = (typeCounts[doc.jenisSurat] || 0) + 1;
       });
       const formattedPie = Object.keys(typeCounts).map(k => ({ name: k, value: typeCounts[k] })).sort((a,b)=>b.value - a.value).slice(0, 5);
       setPieData(formattedPie);
-
-      if (user?.name) {
-        let bookingDocs;
-        if (role === 'pembuat_surat') {
-          // Hanya ambil punya sendiri
-          const res = await databases.listDocuments(DATABASE_ID, COLLECTION_SURAT_ID, [
-            Query.equal('pembuatSurat', user.name),
-            Query.limit(100)
-          ]);
-          bookingDocs = res.documents;
-        } else {
-          // Admin & Superadmin: Ambil semua yang tidak punya linkFile
-          // Catatan: Karena Appwrite Query.isNull butuh index, kita ambil materi terbaru (misal 100 terakhir)
-          const res = await databases.listDocuments(DATABASE_ID, COLLECTION_SURAT_ID, [
-            Query.orderDesc('$createdAt'),
-            Query.limit(100)
-          ]);
-          bookingDocs = res.documents;
-        }
-        
-        // Periksa status linkFile secara manual untuk akurasi tanpa index
-        const missing = bookingDocs.filter(d => {
-          const isNoFile = d.linkFile === null || d.linkFile === undefined || d.linkFile.trim() === '';
-          if (role === 'pembuat_surat') return isNoFile;
-          // Untuk admin, kita hitung semua yang kosong
-          return isNoFile;
-        }).length;
-        
-        setBookingAlert(missing);
-      }
     } catch (e) {
       console.error('Failed to load dashboard stats', e);
       setDashboardStats(prev => ({ ...prev, loading: false }));
@@ -168,66 +142,55 @@ export default function Home() {
 
   useEffect(() => {
     fetchSurat(page);
-  }, [page, jenisFilter, startDate, endDate, sortBy, sortOrder, statusFilter]);
+  }, [page, jenisFilter, startDate, endDate, sortBy, sortOrder]);
 
   // Reset page when filters change
   useEffect(() => {
     setPage(1);
-  }, [jenisFilter, startDate, endDate, sortBy, sortOrder, statusFilter]);
+  }, [jenisFilter, startDate, endDate, sortBy, sortOrder]);
 
   const fetchSurat = async (currentPage) => {
     try {
       setLoading(true);
-      let queries = [
-        Query.limit(ITEMS_PER_PAGE),
-        Query.offset((currentPage - 1) * ITEMS_PER_PAGE)
-      ];
-      
-      const toIsoSafe = (dateStr) => {
-        try {
-          const d = new Date(dateStr);
-          return isNaN(d.getTime()) ? null : d.toISOString();
-        } catch (e) {
-          return null;
-        }
+      const allSurat = await getList(NODE_SURAT);
+
+      const toMsSafe = (dateStr) => {
+        if (!dateStr) return null;
+        const d = new Date(dateStr);
+        return isNaN(d.getTime()) ? null : d.getTime();
       };
 
+      const startMs = toMsSafe(startDate);
+      const endMs = toMsSafe(endDate);
+
+      let filtered = allSurat.filter(doc => {
+        if (jenisFilter && doc.jenisSurat !== jenisFilter) return false;
+
+        if (startMs !== null || endMs !== null) {
+          const docMs = toMsSafe(doc.tanggalSurat);
+          if (docMs === null) return false;
+          if (startMs !== null && docMs < startMs) return false;
+          if (endMs !== null && docMs > endMs) return false;
+        }
+        return true;
+      });
+
       // Handle Sorting
-      if (sortOrder === 'desc') {
-        queries.push(Query.orderDesc(sortBy));
-      } else {
-        queries.push(Query.orderAsc(sortBy));
-      }
-      
-      if (jenisFilter) {
-        queries.push(Query.equal('jenisSurat', jenisFilter));
-      }
+      filtered.sort((a, b) => {
+        const valA = a[sortBy] ?? '';
+        const valB = b[sortBy] ?? '';
+        let cmp = 0;
+        if (sortBy === 'tanggalSurat') {
+          cmp = (new Date(valA || 0).getTime()) - (new Date(valB || 0).getTime());
+        } else {
+          cmp = String(valA).localeCompare(String(valB));
+        }
+        return sortOrder === 'desc' ? -cmp : cmp;
+      });
 
-      if (statusFilter === 'booking') {
-        queries.push(Query.isNull('linkFile')); // Works if it's truly null
-        // If it might be empty string, Appwrite is tricky, let's use isNull for now
-      } else if (statusFilter === 'complete') {
-        queries.push(Query.isNotNull('linkFile'));
-      }
-      
-      const startIso = toIsoSafe(startDate);
-      const endIso = toIsoSafe(endDate);
-
-      if (startIso && endIso) {
-        queries.push(Query.between('tanggalSurat', startIso, endIso));
-      } else if (startIso) {
-        queries.push(Query.greaterThanEqual('tanggalSurat', startIso));
-      } else if (endIso) {
-        queries.push(Query.lessThanEqual('tanggalSurat', endIso));
-      }
-
-      const response = await databases.listDocuments(
-        DATABASE_ID,
-        COLLECTION_SURAT_ID,
-        queries
-      );
-      setSuratList(response.documents);
-      setTotal(response.total);
+      const offset = (currentPage - 1) * ITEMS_PER_PAGE;
+      setSuratList(filtered.slice(offset, offset + ITEMS_PER_PAGE));
+      setTotal(filtered.length);
     } catch (err) {
       console.error(err);
       setError('Gagal memuat data surat.');
@@ -253,15 +216,17 @@ export default function Home() {
     if(!window.confirm('Yakin ingin menghapus arsip surat ini? Riwayat data akan disimpan di audit log untuk pemulihan.')) return;
     try {
       // Ambil data dulu sebelum dihapus agar bisa direstore nantinya
-      const doc = await databases.getDocument(DATABASE_ID, COLLECTION_SURAT_ID, id);
+      const doc = await getItem(NODE_SURAT, id);
+      if (!doc) throw new Error('Dokumen tidak ditemukan.');
       
       // Hapus dokumen
-      await databases.deleteDocument(DATABASE_ID, COLLECTION_SURAT_ID, id);
+      await deleteItem(NODE_SURAT, id);
       
       // Catat dengan payload data yang dihapus
       await logActivity(user?.name, `Menghapus dokumen surat dengan Nomor: ${nomorSurat || doc.nomorSurat || id}`, doc);
       
       fetchSurat(page);
+      if (user && role) fetchDashboardData();
     } catch(e) {
       console.error(e);
       alert('Gagal menghapus surat: ' + e.message);
@@ -336,10 +301,10 @@ export default function Home() {
     <div>
       {/* HERO SECTION */}
       <section className="hero-section">
-        <div className="hero-badge">🚀 Introducing Sistem Arsip Berbasis Digital</div>
+        <div className="hero-badge">🚀 Sistem Penomoran Digital Otomatis</div>
         <h1 className="hero-title">Kelola Surat Lebih Cepat,<br/>Simpan Lebih Aman</h1>
         <p className="hero-description">
-          Selamat datang di Sistem Arsip Terintegrasi Dinas Perindustrian, Tenaga Kerja, Koperasi dan Usaha Mikro Kecil Menengah Kabupaten Hulu Sungai Tengah. Platform ini dirancang untuk mengoptimalkan manajemen korespondensi organisasi melalui standardisasi Penomoran Surat Keluar secara otomatis dan penyimpanan dokumen berbasis digital.
+          Selamat datang di Sistem Penomoran Digital Otomatis Dinas Perindustrian, Tenaga Kerja, Koperasi dan Usaha Mikro Kecil Menengah Kabupaten Hulu Sungai Tengah. Platform ini dirancang untuk mengoptimalkan manajemen korespondensi organisasi melalui standardisasi Penomoran Surat Keluar secara otomatis dan pelacakan nomor dokumen berbasis digital.
         </p>
         
         <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', flexWrap: 'wrap' }}>
@@ -367,7 +332,7 @@ export default function Home() {
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
-            Cari Arsip
+            Cari Nomor / Surat
           </button>
           <Link href="/template-surat" className="btn-outline">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -420,35 +385,6 @@ export default function Home() {
             <p style={{ color: 'var(--text-muted)', marginTop: '0.5rem' }}>
               Pantau aktivitas surat menyurat harian Anda di sini.
             </p>
-            
-            {bookingAlert > 0 && (
-              <div className="booking-alert-banner">
-                <div className="booking-alert-icon">
-                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#ffc107" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
-                    <line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line>
-                  </svg>
-                </div>
-                <div className="booking-alert-content">
-                  <h4>Peringatan Booking Nomor</h4>
-                  <p>
-                    Anda memiliki <strong>{bookingAlert}</strong> nomor surat yang belum dilengkapi berkas PDF-nya.
-                  </p>
-                </div>
-                <button 
-                  className="btn-complete-now"
-                  onClick={() => {
-                    setStatusFilter('booking');
-                    setSearch(role === 'pembuat_surat' ? (user?.name || '') : '');
-                    if (tableRef.current) {
-                      window.scrollTo({ top: tableRef.current.offsetTop - 100, behavior: 'smooth' });
-                    }
-                  }}
-                >
-                  Lengkapi Sekarang
-                </button>
-              </div>
-            )}
           </div>
           
           <div style={{ opacity: 0.8 }} className="hide-mobile">
@@ -637,15 +573,6 @@ export default function Home() {
             </div>
 
             <div className="filter-group">
-              <label>Status Berkas</label>
-              <select className="filter-select" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-                <option value="all">Semua Status</option>
-                <option value="complete">Lengkap</option>
-                <option value="booking">Booking</option>
-              </select>
-            </div>
-
-            <div className="filter-group">
               <label>Kategori Jenis</label>
               <select className="filter-select" value={jenisFilter} onChange={(e) => setJenisFilter(e.target.value)}>
                 {jenisOptions.map(j => <option key={j.value} value={j.value}>{j.label}</option>)}
@@ -693,7 +620,6 @@ export default function Home() {
                 setEndDate(''); 
                 setJenisFilter(''); 
                 setSearch(''); 
-                setStatusFilter('all');
               }}
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -775,35 +701,6 @@ export default function Home() {
                           }}>
                             {surat.jenisSurat}
                           </span>
-                          {surat.linkFile ? (
-                            <span style={{ 
-                              fontSize: '0.6rem', 
-                              padding: '0.15rem 0.5rem', 
-                              borderRadius: '4px',
-                              background: 'rgba(76, 175, 80, 0.1)',
-                              color: '#c4eed0',
-                              fontWeight: '700',
-                              border: '1px solid rgba(76, 175, 80, 0.2)',
-                              width: 'fit-content',
-                              textTransform: 'uppercase'
-                            }}>
-                              Lengkap
-                            </span>
-                          ) : (
-                            <span style={{ 
-                              fontSize: '0.6rem', 
-                              padding: '0.15rem 0.5rem', 
-                              borderRadius: '4px',
-                              background: 'rgba(255, 193, 7, 0.1)',
-                              color: '#ffc107',
-                              fontWeight: '700',
-                              border: '1px solid rgba(255, 193, 7, 0.2)',
-                              width: 'fit-content',
-                              textTransform: 'uppercase'
-                            }}>
-                              Booking
-                            </span>
-                          )}
                         </div>
                       </td>
                     <td data-label="Nomor Surat" style={{ fontWeight: '600', color: 'var(--primary)', fontSize: '0.9rem' }}>
@@ -821,36 +718,12 @@ export default function Home() {
                     </td>
                     <td data-label="Aksi" style={{ textAlign: 'center' }}>
                       <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', alignItems: 'center' }}>
-                        {surat.linkFile && (
-                          <a 
-                            href={surat.linkFile} 
-                            target="_blank" 
-                            rel="noopener noreferrer"
-                            className="btn-icon"
-                            title="Buka Berkas"
-                            style={{ 
-                              color: 'var(--primary)',
-                              background: 'rgba(168, 199, 250, 0.1)',
-                              border: '1px solid rgba(168, 199, 250, 0.2)',
-                              width: '36px',
-                              height: '36px',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              borderRadius: '10px',
-                              transition: 'all 0.2s'
-                            }}
-                          >
-                            <IconEye />
-                          </a>
-                        )}
-
                         {user && (
                           <>
                             {(role !== 'pembuat_surat' || surat.pembuatSurat === user.name) && (
                               <Link 
                                 href={`/edit-surat/${surat.$id}`}
-                                title={surat.linkFile ? "Ubah Data" : "Lengkapi Berkas"}
+                                title="Ubah Data"
                                 style={{ 
                                   width: '36px',
                                   height: '36px',
@@ -860,19 +733,12 @@ export default function Home() {
                                   borderRadius: '10px',
                                   transition: 'all 0.2s',
                                   textDecoration: 'none',
-                                  ...(surat.linkFile ? {
-                                    color: 'var(--text-main)',
-                                    background: 'rgba(255, 255, 255, 0.05)',
-                                    border: '1px solid rgba(255, 255, 255, 0.1)',
-                                  } : {
-                                    background: '#ffc107',
-                                    color: '#000',
-                                    border: 'none',
-                                    boxShadow: '0 4px 12px rgba(255, 193, 7, 0.3)'
-                                  })
+                                  color: 'var(--text-main)',
+                                  background: 'rgba(255, 255, 255, 0.05)',
+                                  border: '1px solid rgba(255, 255, 255, 0.1)',
                                 }}
                               >
-                                {surat.linkFile ? <IconEdit /> : <IconPlus />}
+                                <IconEdit />
                               </Link>
                             )}
                             {(role === 'superadmin' || role === 'admin') && (

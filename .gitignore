@@ -39,3 +39,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# migration exports (contains user data)
+firebase-rtdb-export.json
+firebase-auth-users.json

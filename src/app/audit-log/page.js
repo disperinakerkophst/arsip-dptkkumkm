@@ -1,7 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { databases, DATABASE_ID, COLLECTION_AUDIT_ID, COLLECTION_SURAT_ID } from '@/lib/appwrite';
-import { Query, ID } from 'appwrite';
+import { getList, createItem, clearNode, NODE_AUDIT, NODE_SURAT } from '@/lib/firebase';
 import { useAuth } from '@/context/AuthContext';
 import { useRouter } from 'next/navigation';
 
@@ -46,30 +45,24 @@ export default function AuditLogPage() {
     setLoading(true);
     setError('');
     try {
-      if (!COLLECTION_AUDIT_ID) return;
+      if (!NODE_AUDIT) return;
       
-      const queries = [
-        Query.orderDesc('tanggal'),
-        Query.limit(ITEMS_PER_PAGE),
-        Query.offset((page - 1) * ITEMS_PER_PAGE)
-      ];
+      const allLogs = await getList(NODE_AUDIT);
+      allLogs.sort((a, b) => new Date(b.tanggal || b.$createdAt || 0) - new Date(a.tanggal || a.$createdAt || 0));
 
-      if (filterType === 'deletion') {
-        queries.push(Query.contains('aktivitas', 'Menghapus'));
-      }
+      const filteredLogs = filterType === 'deletion'
+        ? allLogs.filter(log => (log.aktivitas || '').includes('Menghapus'))
+        : allLogs;
 
-      const response = await databases.listDocuments(
-        DATABASE_ID,
-        COLLECTION_AUDIT_ID,
-        queries
-      );
-      
-      setLogs(response.documents);
-      setTotal(response.total);
+      const offset = (page - 1) * ITEMS_PER_PAGE;
+      const pagedLogs = filteredLogs.slice(offset, offset + ITEMS_PER_PAGE);
+
+      setLogs(pagedLogs);
+      setTotal(filteredLogs.length);
 
       // Cek apakah data yang bisa dipulihkan sudah ada di database utama
-      const payloads = response.documents
-        .map(doc => parseActivity(doc.aktivitas).payload)
+      const payloads = pagedLogs
+        .map(doc => parseActivity(doc.aktivitas || '').payload)
         .filter(p => p !== null);
 
       if (payloads.length > 0) {
@@ -83,12 +76,11 @@ export default function AuditLogPage() {
           }).filter(n => n !== null);
 
           if (numbersToCheck.length > 0) {
-            const existing = await databases.listDocuments(
-              DATABASE_ID,
-              COLLECTION_SURAT_ID,
-              [Query.equal('nomorSurat', numbersToCheck), Query.limit(100)]
-            );
-            setExistingNumbers(existing.documents.map(d => d.nomorSurat));
+            const allSurat = await getList(NODE_SURAT);
+            const matched = allSurat
+              .filter(d => numbersToCheck.includes(d.nomorSurat))
+              .map(d => d.nomorSurat);
+            setExistingNumbers(matched);
           }
         } catch (checkErr) {
           console.error("Gagal mengecek duplikasi:", checkErr);
@@ -108,32 +100,9 @@ export default function AuditLogPage() {
 
     setIsClearing(true);
     try {
-      let hasMore = true;
-      let deletedCount = 0;
-
-      while (hasMore) {
-        const response = await databases.listDocuments(
-          DATABASE_ID,
-          COLLECTION_AUDIT_ID,
-          [Query.limit(100)]
-        );
-
-        if (response.documents.length === 0) {
-          hasMore = false;
-          break;
-        }
-
-        const deletePromises = response.documents.map(doc => 
-          databases.deleteDocument(DATABASE_ID, COLLECTION_AUDIT_ID, doc.$id)
-        );
-
-        await Promise.all(deletePromises);
-        deletedCount += response.documents.length;
-        
-        if (response.documents.length < 100) {
-          hasMore = false;
-        }
-      }
+      const existingLogs = await getList(NODE_AUDIT);
+      const deletedCount = existingLogs.length;
+      await clearNode(NODE_AUDIT);
 
       alert(`Sukses mengosongkan riwayat log (${deletedCount} entri dihapus).`);
       setPage(1);
@@ -154,13 +123,10 @@ export default function AuditLogPage() {
       const minData = JSON.parse(jsonStr);
 
       // Check duplikasi terakhir kali sebelum insert
-      const check = await databases.listDocuments(
-        DATABASE_ID,
-        COLLECTION_SURAT_ID,
-        [Query.equal('nomorSurat', minData.n), Query.limit(1)]
-      );
+      const allSurat = await getList(NODE_SURAT);
+      const alreadyExists = allSurat.some(d => d.nomorSurat === minData.n);
 
-      if (check.total > 0) {
+      if (alreadyExists) {
         alert('Gagal: Data dengan Nomor Surat ini sudah ada di database.');
         fetchLogs(); // Refresh status
         return;
@@ -174,22 +140,17 @@ export default function AuditLogPage() {
         jenisSurat: minData.j,
         nomorSurat: minData.n,
         tanggalSurat: minData.t,
-        perihal: minData.p,
+        perihal: minData.p ?? null,
         tujuanSurat: minData.o,
         pembuatSurat: minData.m,
-        linkFile: minData.l,
-        idDrive: minData.d,
+        linkFile: minData.l ?? null,
+        idDrive: minData.d ?? null,
         noUrut: minData.u || '',
         klasifikasiSurat: minData.k || ''
       };
 
       // Create new document with original data
-      await databases.createDocument(
-        DATABASE_ID,
-        COLLECTION_SURAT_ID,
-        ID.unique(),
-        cleanedData
-      );
+      await createItem(NODE_SURAT, cleanedData);
 
       alert('Berhasil memulihkan data surat ke riwayat utama.');
       fetchLogs(); // Refresh status tombol

@@ -1,7 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { account, databases, DATABASE_ID, COLLECTION_USERS_ID } from '@/lib/appwrite';
-import { ID, Query } from 'appwrite';
+import { getList, createItem, updateItem, deleteItem, registerAuthUser, NODE_USERS } from '@/lib/firebase';
 import { useAuth } from '@/context/AuthContext';
 import { useRouter } from 'next/navigation';
 import { logActivity } from '@/lib/audit';
@@ -47,14 +46,11 @@ export default function PenggunaPage() {
   const fetchUsers = async () => {
     setLoading(true);
     try {
-      if (!COLLECTION_USERS_ID) return;
+      if (!NODE_USERS) return;
       
-      const response = await databases.listDocuments(
-        DATABASE_ID,
-        COLLECTION_USERS_ID,
-        [Query.orderDesc('$createdAt')]
-      );
-      setUsers(response.documents);
+      const list = await getList(NODE_USERS);
+      list.sort((a, b) => new Date(b.$createdAt || 0) - new Date(a.$createdAt || 0));
+      setUsers(list);
     } catch (err) {
       console.error(err);
       setError('Gagal memuat data pengguna.');
@@ -72,15 +68,10 @@ export default function PenggunaPage() {
     try {
       if (editingId) {
         // Edit Mode - Simpan bidang di dalam string role: role[BIDANG]
-        await databases.updateDocument(
-          DATABASE_ID,
-          COLLECTION_USERS_ID,
-          editingId,
-          {
-            nama: formData.username,
-            role: `${formData.role}[${formData.bidang}]`
-          }
-        );
+        await updateItem(NODE_USERS, editingId, {
+          nama: formData.username,
+          role: `${formData.role}[${formData.bidang}]`
+        });
         await logActivity(user?.name, `Mengubah data pengguna: ${formData.username} menjadi role ${formData.role} (${formData.bidang})`);
         setSuccessMsg(`Berhasil memperbarui data Admin: ${formData.username}`);
         setEditingId(null);
@@ -90,23 +81,13 @@ export default function PenggunaPage() {
         // Create Mode
         const finalEmail = formData.email || `${formData.username.toLowerCase().replace(/\s+/g, '.')}@hstkab.go.id`;
         
-        const newAccount = await account.create(
-          ID.unique(),
-          finalEmail,
-          formData.password,
-          formData.username
-        );
+        const newAccount = await registerAuthUser(finalEmail, formData.password);
 
-        await databases.createDocument(
-          DATABASE_ID,
-          COLLECTION_USERS_ID,
-          ID.unique(),
-          {
-            userId: newAccount.$id,
-            nama: `${formData.username}|${formData.displayName || formData.username}|${finalEmail}|${formData.password}`,
-            role: `${formData.role}[${formData.bidang}]`
-          }
-        );
+        await createItem(NODE_USERS, {
+          userId: newAccount.uid,
+          nama: `${formData.username}|${formData.displayName || formData.username}|${finalEmail}|${formData.password}`,
+          role: `${formData.role}[${formData.bidang}]`
+        });
         await logActivity(user?.name, `Menambahkan pengguna baru: ${formData.username} dengan role ${formData.role} (${formData.bidang})`);
 
         setSuccessMsg(`Berhasil mendaftarkan Admin: ${formData.username}`);
@@ -115,8 +96,12 @@ export default function PenggunaPage() {
       }
     } catch (err) {
       console.error("Gagal menyimpan pengguna:", err);
-      if (err.code === 409) {
-        setError('Email/Username ini sudah terdaftar di sistem Appwrite Auth. Jika Anda baru saja menghapus user dari tabel, Anda juga harus menghapusnya secara manual di Appwrite Console > Auth > Users agar bisa mendaftarkannya kembali dengan nama yang sama.');
+      if (err.code === 'auth/email-already-in-use') {
+        setError('Email/Username ini sudah terdaftar di sistem Firebase Auth. Jika Anda baru saja menghapus user dari tabel, Anda juga harus menghapusnya secara manual di Firebase Console > Authentication > Users agar bisa mendaftarkannya kembali dengan nama yang sama.');
+      } else if (err.code === 'auth/weak-password') {
+        setError('Sandi terlalu lemah. Gunakan minimal 6 karakter.');
+      } else if (err.code === 'auth/invalid-email') {
+        setError('Format email tidak valid.');
       } else {
         setError(err.message || 'Gagal menyimpan data user.');
       }
@@ -138,6 +123,7 @@ export default function PenggunaPage() {
     setEditingId(u.$id);
     setFormData({
       username: u.nama,
+      displayName: '',
       email: '', 
       password: '',
       role: baseRole,
@@ -157,7 +143,7 @@ export default function PenggunaPage() {
   const handleDelete = async (u) => {
     if(!window.confirm(`Yakin ingin mencabut hak akses '${u.nama}' secara permanen? Dokumen profil akan dihapus.`)) return;
     try {
-      await databases.deleteDocument(DATABASE_ID, COLLECTION_USERS_ID, u.$id);
+      await deleteItem(NODE_USERS, u.$id);
       await logActivity(user?.name, `Menghapus akun pengguna: ${u.nama} (${u.role})`);
       setSuccessMsg(`Berhasil menghapus hak akses admin: ${u.nama}`);
       fetchUsers();

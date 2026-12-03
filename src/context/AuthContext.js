@@ -1,133 +1,174 @@
 'use client';
-import { createContext, useContext, useState, useEffect } from 'react';
-import { account, databases, DATABASE_ID, COLLECTION_USERS_ID } from '@/lib/appwrite';
-import { Query } from 'appwrite';
+import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { auth, requireAuth, getList, updateItem, NODE_USERS, isFirebaseConfigured } from '@/lib/firebase';
+import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 
 const AuthContext = createContext();
+
+const extractEmailFromUserRecord = (rawNama, fallbackUsername) => {
+  if (rawNama && rawNama.includes('|')) {
+    const parts = rawNama.split('|');
+    return parts.length >= 4 ? parts[2] : parts[1];
+  }
+  return `${fallbackUsername.toLowerCase().replace(/\s+/g, '.')}@hstkab.go.id`;
+};
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [role, setRole] = useState(null); // 'admin' or 'superadmin'
   const [bidang, setBidang] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => isFirebaseConfigured && Boolean(auth));
 
-  useEffect(() => {
-    checkUserStatus();
-  }, []);
-
-  const checkUserStatus = async () => {
-    try {
-      const accountData = await account.get();
-      setUser(accountData);
-      
-      // Fetch role from Users collection based on logged in account ID
-      if (COLLECTION_USERS_ID) {
-        try {
-            const roleData = await databases.listDocuments(
-            DATABASE_ID,
-            COLLECTION_USERS_ID,
-            [Query.equal('userId', accountData.$id)]
-            );
-            if (roleData.documents.length > 0) {
-              const userData = roleData.documents[0];
-              const rawNama = userData.nama || '';
-              const rawRole = userData.role || 'admin';
-              
-              // Format baru: nama = Username|DisplayName|Email|Password
-              let displayName = '';
-              let storedEmail = '';
-              
-              if (rawNama.includes('|')) {
-                const parts = rawNama.split('|');
-                // Format bisa 3 part atau 4 part
-                if (parts.length >= 4) {
-                  displayName = parts[1]; // Nama Panggilan
-                  storedEmail = parts[2];
-                } else {
-                  // Legacy format
-                  displayName = parts[0]; 
-                  storedEmail = parts[1];
-                }
-              } else {
-                displayName = rawNama;
-              }
-
-              // Update state user
-              setUser(prev => ({
-                ...prev,
-                name: displayName || prev.name,
-                email: storedEmail || prev.email
-              }));
-              
-              // Parse role dan bidang
-              if (rawRole.includes('[') && rawRole.includes(']')) {
-                const parts = rawRole.split('[');
-                setRole(parts[0]);
-                setBidang(parts[1].replace(']', ''));
-              } else {
-                setRole(rawRole);
-                setBidang('SKE');
-              }
-            } else {
-              setRole('publik');
-              setBidang('SKE');
-            }
-        } catch (e) {
-            console.error("Gagal mengambil role dari Users. Pastikan ID Collection benar.", e);
-        }
-      }
-    } catch (error) {
-      // Not logged in
+  const loadUserProfile = useCallback(async (firebaseUser) => {
+    if (!firebaseUser) {
       setUser(null);
       setRole(null);
-    } finally {
-      setLoading(false);
+      setBidang(null);
+      return;
     }
-  };
+
+    const baseUser = {
+      $id: firebaseUser.uid,
+      uid: firebaseUser.uid,
+      name: firebaseUser.displayName || firebaseUser.email,
+      email: firebaseUser.email,
+    };
+
+    if (!NODE_USERS) {
+      setUser(baseUser);
+      setRole('publik');
+      setBidang('SKE');
+      return;
+    }
+
+    try {
+      const usersList = await getList(NODE_USERS);
+      let userData = usersList.find((u) => u.userId === firebaseUser.uid);
+
+      // Fallback untuk data user hasil migrasi dari Appwrite: cocokkan email lalu tautkan uid Firebase
+      if (!userData && firebaseUser.email) {
+        const targetEmail = firebaseUser.email.toLowerCase();
+        userData = usersList.find((u) => {
+          const raw = u.nama || '';
+          if (raw.includes('|')) {
+            const parts = raw.split('|');
+            const parsedEmail = (parts.length >= 4 ? parts[2] : parts[1]) || '';
+            return parsedEmail.toLowerCase() === targetEmail;
+          }
+          return (u.email || '').toLowerCase() === targetEmail;
+        });
+
+        if (userData) {
+          updateItem(NODE_USERS, userData.$id, { userId: firebaseUser.uid }).catch((err) =>
+            console.warn('Gagal menautkan UID Firebase ke profil user:', err)
+          );
+        }
+      }
+
+      if (userData) {
+        const rawNama = userData.nama || '';
+        const rawRole = userData.role || 'admin';
+
+        let displayName = '';
+        let storedEmail = '';
+
+        if (rawNama.includes('|')) {
+          const parts = rawNama.split('|');
+          if (parts.length >= 4) {
+            displayName = parts[1]; // Nama Panggilan
+            storedEmail = parts[2];
+          } else {
+            displayName = parts[0];
+            storedEmail = parts[1];
+          }
+        } else {
+          displayName = rawNama;
+        }
+
+        setUser({
+          ...baseUser,
+          name: displayName || baseUser.name,
+          email: storedEmail || baseUser.email,
+        });
+
+        if (rawRole.includes('[') && rawRole.includes(']')) {
+          const parts = rawRole.split('[');
+          setRole(parts[0]);
+          setBidang(parts[1].replace(']', ''));
+        } else {
+          setRole(rawRole);
+          setBidang('SKE');
+        }
+      } else {
+        setUser(baseUser);
+        setRole('publik');
+        setBidang('SKE');
+      }
+    } catch (e) {
+      console.error('Gagal mengambil role dari node users di Firebase RTDB.', e);
+      setUser(baseUser);
+      setRole('publik');
+      setBidang('SKE');
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isFirebaseConfigured || !auth) {
+      return;
+    }
+
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      try {
+        await loadUserProfile(firebaseUser);
+      } finally {
+        setLoading(false);
+      }
+    });
+
+    return () => unsubscribe();
+  }, [loadUserProfile]);
 
   const login = async (usernameOrEmail, password) => {
+    const firebaseAuth = requireAuth();
     let finalEmail = usernameOrEmail;
 
-    // Jika input tidak mengandung '@', anggap sebagai username dan cari email-nya di database
+    // Jika input tidak mengandung '@', anggap sebagai username dan cari email-nya di Firebase RTDB
     if (!usernameOrEmail.includes('@')) {
       try {
-        const userDoc = await databases.listDocuments(
-          DATABASE_ID,
-          COLLECTION_USERS_ID,
-          [Query.startsWith('nama', usernameOrEmail + '|'), Query.limit(1)]
-        );
+        const usersList = await getList(NODE_USERS);
+        const target = usernameOrEmail.trim().toLowerCase();
+        const userDoc = usersList.find((u) => {
+          const raw = u.nama || '';
+          const uname = raw.includes('|') ? raw.split('|')[0] : raw;
+          return uname.toLowerCase() === target;
+        });
 
-        if (userDoc.documents.length > 0) {
-          const rawNama = userDoc.documents[0].nama || '';
-          if (rawNama.includes('|')) {
-            const parts = rawNama.split('|');
-            // Jika 4 part (Username|Display|Email|Pass), email ada di index 2
-            // Jika 3 part (Username|Email|Pass), email ada di index 1
-            finalEmail = parts.length >= 4 ? parts[2] : parts[1];
-          } else {
-             finalEmail = `${usernameOrEmail.toLowerCase().replace(/\s+/g, '.')}@hstkab.go.id`;
-          }
+        if (userDoc) {
+          finalEmail = extractEmailFromUserRecord(userDoc.nama || '', usernameOrEmail);
         } else {
           throw new Error('Username tidak ditemukan.');
         }
       } catch (e) {
-        console.error("Lookup email gagal:", e);
+        console.error('Lookup email gagal:', e);
         throw e;
       }
     }
 
-    await account.createEmailPasswordSession(finalEmail, password);
-    await checkUserStatus();
+    const cred = await signInWithEmailAndPassword(firebaseAuth, finalEmail, password);
+    await loadUserProfile(cred.user);
   };
 
   const logout = async () => {
     try {
-      await account.deleteSession('current');
+      if (auth) {
+        await signOut(auth);
+      }
     } catch (e) {
       console.error(e);
     } finally {
       setUser(null);
       setRole(null);
+      setBidang(null);
     }
   };
 

@@ -1,0 +1,24 @@
+{
+  "rules": {
+    "surat": {
+      ".read": true,
+      ".write": "auth != null"
+    },
+    "jenis_surat": {
+      ".read": true,
+      ".write": "auth != null"
+    },
+    "klasifikasi_surat": {
+      ".read": true,
+      ".write": "auth != null"
+    },
+    "auditLogs": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "users": {
+      ".read": true,
+      ".write": "auth != null"
+    }
+  }
+}

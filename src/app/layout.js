@@ -3,8 +3,8 @@ import { AuthProvider } from '@/context/AuthContext';
 import Sidebar from '@/components/Sidebar';
 
 export const metadata = {
-  title: 'Arsip DPTKKUMKM HST',
-  description: 'Arsip Dinas Perindustrian, Tenaga Kerja, Koperasi dan UMKM Kabupaten Hulu Sungai Tengah',
+  title: 'Sistem Penomoran Digital Otomatis | DPTKKUMKM HST',
+  description: 'Sistem Penomoran Digital Otomatis Dinas Perindustrian, Tenaga Kerja, Koperasi dan UMKM Kabupaten Hulu Sungai Tengah',
 };
 
 export default function RootLayout({ children }) {

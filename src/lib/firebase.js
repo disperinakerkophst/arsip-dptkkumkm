@@ -1,0 +1,173 @@
+import { initializeApp, getApps } from 'firebase/app';
+import { getAuth, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
+import { getDatabase, ref, get, set, push, update, remove, query, limitToFirst } from 'firebase/database';
+
+export const firebaseConfig = {
+  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
+  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+  databaseURL: process.env.NEXT_PUBLIC_FIREBASE_DATABASE_URL,
+  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+};
+
+export const isFirebaseConfigured = Boolean(
+  firebaseConfig.apiKey &&
+  firebaseConfig.databaseURL &&
+  firebaseConfig.projectId &&
+  !firebaseConfig.apiKey.startsWith('YOUR_') &&
+  firebaseConfig.databaseURL.startsWith('https://') &&
+  !firebaseConfig.databaseURL.includes('your-project-id')
+);
+
+let app = null;
+let auth = null;
+let rtdb = null;
+
+if (isFirebaseConfigured) {
+  app = getApps().find((a) => a.name === '[DEFAULT]') || initializeApp(firebaseConfig);
+  auth = getAuth(app);
+  rtdb = getDatabase(app);
+}
+
+export { app, auth, rtdb };
+
+export const NODE_SURAT = process.env.NEXT_PUBLIC_FIREBASE_NODE_SURAT || 'surat';
+export const NODE_USERS = process.env.NEXT_PUBLIC_FIREBASE_NODE_USERS || 'users';
+export const NODE_AUDIT = process.env.NEXT_PUBLIC_FIREBASE_NODE_AUDIT || 'auditLogs';
+export const NODE_JENIS = process.env.NEXT_PUBLIC_FIREBASE_NODE_JENIS || 'jenis_surat';
+export const NODE_KLASIFIKASI = process.env.NEXT_PUBLIC_FIREBASE_NODE_KLASIFIKASI || 'klasifikasi_surat';
+
+const requireRtdb = () => {
+  if (!rtdb) {
+    throw new Error('Konfigurasi Firebase Realtime Database belum diisi di .env.local');
+  }
+  return rtdb;
+};
+
+export const requireAuth = () => {
+  if (!auth) {
+    throw new Error('Konfigurasi Firebase Authentication belum diisi di .env.local');
+  }
+  return auth;
+};
+
+const sanitizeForRtdb = (data) => {
+  const cleaned = {};
+  Object.entries(data || {}).forEach(([key, value]) => {
+    if (value === undefined) return;
+    if (!key || /[.#$\[\]/]/.test(key)) return;
+    cleaned[key] = value;
+  });
+  return cleaned;
+};
+
+const normalizeDoc = (id, data) => ({
+  ...(data || {}),
+  $id: id,
+  $createdAt: data?.$createdAt || data?.createdAt || data?.tanggal || data?.tanggalSurat || '',
+});
+
+/**
+ * Mengambil seluruh item dari node Firebase Realtime Database dan menormalisasi formatnya.
+ */
+export const getList = async (nodePath) => {
+  const db = requireRtdb();
+  const snapshot = await get(ref(db, nodePath));
+  if (!snapshot.exists()) return [];
+  const val = snapshot.val();
+  if (!val || typeof val !== 'object') return [];
+  return Object.entries(val).map(([id, item]) => normalizeDoc(id, item));
+};
+
+/**
+ * Mengambil 1 item berdasarkan ID dari node Firebase Realtime Database.
+ */
+export const getItem = async (nodePath, id) => {
+  if (!id) return null;
+  const db = requireRtdb();
+  const snapshot = await get(ref(db, `${nodePath}/${id}`));
+  if (!snapshot.exists()) return null;
+  return normalizeDoc(id, snapshot.val());
+};
+
+/**
+ * Mengambil maksimal 1 item untuk keperluan ping / keep-alive.
+ */
+export const pingRtdb = async (nodePath = NODE_SURAT) => {
+  const db = requireRtdb();
+  const q = query(ref(db, nodePath), limitToFirst(1));
+  const snapshot = await get(q);
+  return snapshot.exists();
+};
+
+/**
+ * Menambahkan item baru ke node Firebase Realtime Database.
+ */
+export const createItem = async (nodePath, data, customId = null) => {
+  const db = requireRtdb();
+  const now = new Date().toISOString();
+  const payload = sanitizeForRtdb({
+    ...data,
+    createdAt: data?.createdAt || data?.$createdAt || now,
+    updatedAt: now,
+  });
+
+  if (customId) {
+    await set(ref(db, `${nodePath}/${customId}`), payload);
+    return normalizeDoc(customId, payload);
+  }
+
+  const newRef = push(ref(db, nodePath));
+  await set(newRef, payload);
+  return normalizeDoc(newRef.key, payload);
+};
+
+/**
+ * Memperbarui item berdasarkan ID di node Firebase Realtime Database.
+ */
+export const updateItem = async (nodePath, id, data) => {
+  const db = requireRtdb();
+  const payload = sanitizeForRtdb({
+    ...data,
+    updatedAt: new Date().toISOString(),
+  });
+  await update(ref(db, `${nodePath}/${id}`), payload);
+};
+
+/**
+ * Menghapus 1 item berdasarkan ID dari node Firebase Realtime Database.
+ */
+export const deleteItem = async (nodePath, id) => {
+  const db = requireRtdb();
+  await remove(ref(db, `${nodePath}/${id}`));
+};
+
+/**
+ * Menghapus seluruh isi node Firebase Realtime Database.
+ */
+export const clearNode = async (nodePath) => {
+  const db = requireRtdb();
+  await remove(ref(db, nodePath));
+};
+
+/**
+ * Mendaftarkan user baru di Firebase Authentication menggunakan secondary app
+ * agar sesi Superadmin yang sedang login tidak ter-logout.
+ */
+export const registerAuthUser = async (email, password) => {
+  if (!isFirebaseConfigured) {
+    throw new Error('Konfigurasi Firebase belum diisi di .env.local');
+  }
+  const secondaryApp =
+    getApps().find((a) => a.name === 'secondary') ||
+    initializeApp(firebaseConfig, 'secondary');
+  const secondaryAuth = getAuth(secondaryApp);
+  try {
+    const cred = await createUserWithEmailAndPassword(secondaryAuth, email, password);
+    return cred.user;
+  } finally {
+    await signOut(secondaryAuth).catch(() => {});
+  }
+};

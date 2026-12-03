@@ -1,0 +1,37 @@
+{
+  "jenis_surat": {
+    "jenis_sk": { "label": "Surat Keputusan", "code": "SK" },
+    "jenis_st": { "label": "Surat Tugas", "code": "ST" },
+    "jenis_und": { "label": "Surat Undangan", "code": "UND" },
+    "jenis_se": { "label": "Surat Edaran", "code": "SE" },
+    "jenis_ket": { "label": "Surat Keterangan", "code": "KET" },
+    "jenis_nd": { "label": "Nota Dinas", "code": "ND" },
+    "jenis_spk": { "label": "Surat Perjanjian/Kontrak", "code": "SPK" },
+    "jenis_pmh": { "label": "Surat Permohonan", "code": "PMH" },
+    "jenis_pnt": { "label": "Surat Pengantar", "code": "PNT" },
+    "jenis_rek": { "label": "Rekomendasi", "code": "REK" },
+    "jenis_ba": { "label": "Berita Acara", "code": "BA" },
+    "jenis_mou": { "label": "Nota Kesepahaman", "code": "MOU" },
+    "jenis_peng": { "label": "Pengumuman", "code": "PENG" },
+    "jenis_bls": { "label": "Surat Balasan", "code": "BLS" },
+    "jenis_b": { "label": "Surat Biasa", "code": "B" }
+  },
+  "klasifikasi_surat": {
+    "klas_530": { "label": "Perindustrian", "code": "530" },
+    "klas_560": { "label": "Tenaga Kerja", "code": "560" },
+    "klas_518": { "label": "Koperasi dan UMKM", "code": "518" },
+    "klas_800": { "label": "Kepegawaian", "code": "800" },
+    "klas_090": { "label": "Perjalanan Dinas", "code": "090" },
+    "klas_005": { "label": "Undangan", "code": "005" },
+    "klas_900": { "label": "Keuangan", "code": "900" },
+    "klas_050": { "label": "Perencanaan", "code": "050" },
+    "klas_060": { "label": "Organisasi", "code": "060" }
+  },
+  "users": {
+    "superadmin_awal": {
+      "userId": "",
+      "nama": "superadmin|Superadmin|admin@hstkab.go.id|Admin12345!",
+      "role": "superadmin[SKE]"
+    }
+  }
+}

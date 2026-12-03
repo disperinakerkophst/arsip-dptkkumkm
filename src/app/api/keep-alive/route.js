@@ -1,5 +1,4 @@
-import { databases, DATABASE_ID, COLLECTION_SURAT_ID } from '@/lib/appwrite';
-import { Query } from 'appwrite';
+import { pingRtdb, NODE_SURAT } from '@/lib/firebase';
 import { NextResponse } from 'next/server';
 
 export async function GET(request) {
@@ -10,17 +9,14 @@ export async function GET(request) {
   }
 
   try {
-    // Melakukan operasi ringan ke Appwrite agar project tetap aktif
-    // Query list document dengan limit 1 sudah cukup untuk mentrigger aktivitas API
-    const response = await databases.listDocuments(DATABASE_ID, COLLECTION_SURAT_ID, [
-      Query.limit(1)
-    ]);
+    // Melakukan operasi ringan ke Firebase Realtime Database
+    await pingRtdb(NODE_SURAT);
 
     console.log('Keep-alive cron executed successfully at:', new Date().toISOString());
 
     return NextResponse.json({ 
       success: true, 
-      message: 'Appwrite activity triggered',
+      message: 'Firebase Realtime Database activity triggered',
       timestamp: new Date().toISOString()
     });
   } catch (error) {

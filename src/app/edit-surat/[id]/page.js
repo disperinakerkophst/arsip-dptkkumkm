@@ -1,7 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { databases, DATABASE_ID, COLLECTION_SURAT_ID, COLLECTION_JENIS_ID, COLLECTION_KLASIFIKASI_ID } from '@/lib/appwrite';
-import { Query } from 'appwrite';
+import { getList, getItem, updateItem, NODE_SURAT, NODE_JENIS, NODE_KLASIFIKASI } from '@/lib/firebase';
 import { useRouter, useParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { logActivity } from '@/lib/audit';
@@ -27,15 +26,15 @@ export default function EditSurat() {
     const fetchConfig = async () => {
       try {
         const [resJenis, resKlas] = await Promise.all([
-          databases.listDocuments(DATABASE_ID, COLLECTION_JENIS_ID, [Query.limit(100)]),
-          databases.listDocuments(DATABASE_ID, COLLECTION_KLASIFIKASI_ID, [Query.limit(100)])
+          getList(NODE_JENIS),
+          getList(NODE_KLASIFIKASI)
         ]);
         
-        if (resJenis.documents.length > 0) {
-          setJenisOptions(resJenis.documents.map(d => ({ label: `${d.label} (${d.code})`, value: d.code })));
+        if (resJenis.length > 0) {
+          setJenisOptions(resJenis.map(d => ({ label: `${d.label} (${d.code})`, value: d.code })));
         }
-        if (resKlas.documents.length > 0) {
-          setKlasifikasiOptions(resKlas.documents.map(d => ({ label: `${d.label} (${d.code})`, value: d.code })));
+        if (resKlas.length > 0) {
+          setKlasifikasiOptions(resKlas.map(d => ({ label: `${d.label} (${d.code})`, value: d.code })));
         }
       } catch (err) {
         console.log("Using default configuration");
@@ -50,12 +49,9 @@ export default function EditSurat() {
     tujuanSurat: '',
     perihal: '',
     pembuatSurat: '',
-    kodeBidang: 'SKE',
     klasifikasiSurat: '530',
     noUrut: '',
   });
-  const [existingLinkFile, setExistingLinkFile] = useState(null);
-  const [file, setFile] = useState(null);
   const [loading, setLoading] = useState(false);
   const [loadingData, setLoadingData] = useState(true);
   const [error, setError] = useState('');
@@ -77,30 +73,27 @@ export default function EditSurat() {
     
     const fetchSuratData = async () => {
       try {
-        const surat = await databases.getDocument(DATABASE_ID, COLLECTION_SURAT_ID, id);
+        const surat = await getItem(NODE_SURAT, id);
+        if (!surat) {
+          throw new Error('Data surat tidak ditemukan.');
+        }
         
         // Proteksi Role Pencatat Surat: Hanya boleh edit punya sendiri
-        if (role === 'pembuat_surat' && surat.pembuatSurat !== user.name) {
-          alert('Anda tidak memiliki izin untuk mengedit arsip milik orang lain.');
+        if (role === 'pembuat_surat' && surat.pembuatSurat !== user?.name) {
+          alert('Anda tidak memiliki izin untuk mengedit data surat milik orang lain.');
           router.push('/');
           return;
         }
-
-        // Ekstrak kode bidang dari nomor surat jika ada (contoh: 530/001/SK/SKE/...)
-        const parts = surat.nomorSurat ? surat.nomorSurat.split('/') : [];
-        const extractedBidang = parts.length >= 4 ? parts[3] : (surat.pembuatSurat.length <= 5 ? surat.pembuatSurat : 'SKE');
 
         setFormData({
           jenisSurat: surat.jenisSurat || 'SK',
           tanggalSurat: surat.tanggalSurat ? surat.tanggalSurat.split('T')[0] : '',
           tujuanSurat: surat.tujuanSurat || '',
           perihal: surat.perihal || '',
-          pembuatSurat: surat.pembuatSurat || '', // Berisi Nama
-          kodeBidang: extractedBidang, // Berisi Kode (SKE, dll)
+          pembuatSurat: surat.pembuatSurat || '',
           klasifikasiSurat: surat.klasifikasiSurat || '530',
           noUrut: surat.noUrut || '',
         });
-        setExistingLinkFile(surat.linkFile);
         setLoadingData(false);
       } catch (err) {
         console.error("Gagal mengambil data:", err);
@@ -125,17 +118,10 @@ export default function EditSurat() {
       
       try {
         const inputYear = new Date(formData.tanggalSurat).getFullYear().toString();
-        
-        const result = await databases.listDocuments(
-          DATABASE_ID,
-          COLLECTION_SURAT_ID,
-          [
-            Query.equal('noUrut', formData.noUrut),
-            Query.notEqual('$id', id)
-          ]
-        );
+        const allSurat = await getList(NODE_SURAT);
 
-        const isDuplicate = result.documents.some(doc => {
+        const isDuplicate = allSurat.some(doc => {
+          if (doc.$id === id || doc.noUrut !== formData.noUrut || !doc.tanggalSurat) return false;
           const docYear = new Date(doc.tanggalSurat).getFullYear().toString();
           return docYear === inputYear;
         });
@@ -158,13 +144,9 @@ export default function EditSurat() {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  const handleFileChange = (e) => {
-    setFile(e.target.files[0]);
-  };
-
   const inputYear = formData.tanggalSurat ? new Date(formData.tanggalSurat).getFullYear().toString() : '....';
   const displayNoUrut = formData.noUrut || '...';
-  const fullNomorSurat = `${formData.klasifikasiSurat}/${displayNoUrut}/${formData.jenisSurat}/${formData.kodeBidang}/DPTKKUMKM/${inputYear}`;
+  const fullNomorSurat = `${formData.klasifikasiSurat}/${displayNoUrut}/${formData.jenisSurat}/DPTKKUMKM/${inputYear}`;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -182,56 +164,26 @@ export default function EditSurat() {
 
       // Final check for duplicates before save
       const inputYearFinal = new Date(formData.tanggalSurat).getFullYear().toString();
-      const checkFinal = await databases.listDocuments(
-        DATABASE_ID,
-        COLLECTION_SURAT_ID,
-        [Query.equal('noUrut', formData.noUrut), Query.notEqual('$id', id)]
-      );
-      const isDuplicateFinal = checkFinal.documents.some(doc => {
+      const allSurat = await getList(NODE_SURAT);
+      const isDuplicateFinal = allSurat.some(doc => {
+        if (doc.$id === id || doc.noUrut !== formData.noUrut || !doc.tanggalSurat) return false;
         const docYear = new Date(doc.tanggalSurat).getFullYear().toString();
         return docYear === inputYearFinal;
       });
       if (isDuplicateFinal) throw new Error("Nomor urut sudah terpakai oleh user lain. Gunakan nomor lain.");
 
-      let linkFile = existingLinkFile;
-
-      // Update file in Google Drive if a new one is selected
-      if (file) {
-        const uploadData = new FormData();
-        uploadData.append('file', file);
-        
-        const uploadRes = await fetch('/api/upload', {
-          method: 'POST',
-          body: uploadData,
-        });
-
-        const uploadResult = await uploadRes.json();
-        if (!uploadRes.ok) {
-          const errorMsg = uploadResult.details 
-            ? `${uploadResult.error}: ${JSON.stringify(uploadResult.details)}` 
-            : (uploadResult.error || "Gagal mengupload file ke Google Drive");
-          throw new Error(errorMsg);
-        }
-        linkFile = uploadResult.link;
-      }
-
-      // Update to Appwrite
-      await databases.updateDocument(
-        DATABASE_ID,
-        COLLECTION_SURAT_ID,
-        id,
-        {
-          jenisSurat: formData.jenisSurat,
-          tanggalSurat: new Date(formData.tanggalSurat).toISOString(),
-          nomorSurat: fullNomorSurat,
-          tujuanSurat: formData.tujuanSurat,
-          perihal: formData.perihal || null,
-          pembuatSurat: formData.pembuatSurat,
-          noUrut: formData.noUrut,
-          klasifikasiSurat: formData.klasifikasiSurat,
-          linkFile: linkFile
-        }
-      );
+      // Update to Firebase Realtime Database
+      await updateItem(NODE_SURAT, id, {
+        jenisSurat: formData.jenisSurat,
+        tanggalSurat: new Date(formData.tanggalSurat).toISOString(),
+        nomorSurat: fullNomorSurat,
+        tujuanSurat: formData.tujuanSurat,
+        perihal: formData.perihal || null,
+        pembuatSurat: formData.pembuatSurat,
+        noUrut: formData.noUrut,
+        klasifikasiSurat: formData.klasifikasiSurat,
+        linkFile: null
+      });
 
       await logActivity(user?.name, `Mengubah data/memperbarui file surat (${fullNomorSurat})`);
 
@@ -344,17 +296,6 @@ export default function EditSurat() {
             </div>
 
             <div className="form-group">
-              <label>Kode Bidang (Muncul di Nomor Surat)</label>
-              <select name="kodeBidang" value={formData.kodeBidang} onChange={handleChange}>
-                <option value="SKE">Sekretariat (SKE)</option>
-                <option value="KEU">Keuangan (KEU)</option>
-                <option value="IND">Perindustrian (IND)</option>
-                <option value="NAKER">Tenaga Kerja (NAKER)</option>
-                <option value="KUMKM">Koperasi & UMKM (KUMKM)</option>
-              </select>
-            </div>
-
-            <div className="form-group">
               <label>Tujuan Surat *</label>
               <input 
                 type="text" 
@@ -376,22 +317,6 @@ export default function EditSurat() {
               placeholder="Perihal surat"
               rows="3"
             />
-          </div>
-
-          <div className="form-group">
-            <label>Update File Surat (Opsional)</label>
-            {existingLinkFile && (
-              <div style={{ marginBottom: '0.5rem', fontSize: '0.85rem' }}>
-                File saat ini: <a href={existingLinkFile} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--primary)' }}>Lihat Berkas</a>
-              </div>
-            )}
-            <input 
-              type="file" 
-              accept=".pdf,application/pdf"
-              onChange={handleFileChange} 
-              style={{ display: 'block', color: 'var(--text-main)', marginTop: '0.5rem' }}
-            />
-            <small style={{ color: 'var(--text-muted)' }}>* Kosongkan jika tidak ingin mengubah file surat</small>
           </div>
 
           <button type="submit" className="btn-primary" disabled={loading} style={{ width: '100%', marginTop: '1rem' }}>

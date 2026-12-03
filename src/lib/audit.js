@@ -1,8 +1,7 @@
-import { databases, DATABASE_ID, COLLECTION_AUDIT_ID } from './appwrite';
-import { ID } from 'appwrite';
+import { createItem, NODE_AUDIT, isFirebaseConfigured } from './firebase';
 
 export const logActivity = async (username, aktivitas, payload = null) => {
-  if (!COLLECTION_AUDIT_ID) return;
+  if (!NODE_AUDIT || !isFirebaseConfigured) return;
 
   try {
     let activityText = aktivitas;
@@ -25,20 +24,15 @@ export const logActivity = async (username, aktivitas, payload = null) => {
       const payloadStr = JSON.stringify(minData);
       const encodedPayload = typeof window !== 'undefined' ? btoa(unescape(encodeURIComponent(payloadStr))) : Buffer.from(payloadStr).toString('base64');
       
-      // Tambahkan marker restorasi tanpa pembatasan 255 karakter (karena DB sudah diubah ke 5000)
+      // Tambahkan marker restorasi
       activityText += ` [R:${encodedPayload}]`;
     }
 
-    await databases.createDocument(
-      DATABASE_ID,
-      COLLECTION_AUDIT_ID,
-      ID.unique(),
-      {
-        username: username || 'System',
-        aktivitas: activityText,
-        tanggal: new Date().toISOString()
-      }
-    );
+    await createItem(NODE_AUDIT, {
+      username: username || 'System',
+      aktivitas: activityText,
+      tanggal: new Date().toISOString()
+    });
   } catch (err) {
     console.error("Gagal mencatat audit log:", err);
   }

@@ -52,8 +52,8 @@ export default function Login() {
               <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
             </svg>
           </div>
-          <h1 className="login-title">Portal Arsip</h1>
-          <p className="login-subtitle">Masuk untuk mengelola dokumentasi arsip dinas</p>
+          <h1 className="login-title">Portal Penomoran Digital</h1>
+          <p className="login-subtitle">Masuk ke Sistem Penomoran Digital Otomatis DPTKKUMKM</p>
         </div>
 
         {errorMsg && (

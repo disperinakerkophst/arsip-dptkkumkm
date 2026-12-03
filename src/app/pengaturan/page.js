@@ -1,7 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { databases, DATABASE_ID, COLLECTION_JENIS_ID, COLLECTION_KLASIFIKASI_ID } from '@/lib/appwrite';
-import { ID, Query } from 'appwrite';
+import { getList, createItem, deleteItem, NODE_JENIS, NODE_KLASIFIKASI } from '@/lib/firebase';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { logActivity } from '@/lib/audit';
@@ -30,14 +29,14 @@ export default function Pengaturan() {
     try {
       setLoading(true);
       const [resJenis, resKlas] = await Promise.all([
-        databases.listDocuments(DATABASE_ID, COLLECTION_JENIS_ID, [Query.limit(100)]),
-        databases.listDocuments(DATABASE_ID, COLLECTION_KLASIFIKASI_ID, [Query.limit(100)])
+        getList(NODE_JENIS),
+        getList(NODE_KLASIFIKASI)
       ]);
-      setJenisList(resJenis.documents);
-      setKlasifikasiList(resKlas.documents);
+      setJenisList(resJenis);
+      setKlasifikasiList(resKlas);
     } catch (err) {
       console.error("Gagal memuat data pengaturan:", err);
-      // Don't show error if collection doesn't exist yet, just keep empty arrays
+      // Don't show error if node doesn't exist yet, just keep empty arrays
     } finally {
       setLoading(false);
     }
@@ -53,7 +52,7 @@ export default function Pengaturan() {
     e.preventDefault();
     if (!newJenis.label || !newJenis.code) return;
     try {
-      await databases.createDocument(DATABASE_ID, COLLECTION_JENIS_ID, ID.unique(), {
+      await createItem(NODE_JENIS, {
         label: newJenis.label,
         code: newJenis.code
       });
@@ -70,7 +69,7 @@ export default function Pengaturan() {
     e.preventDefault();
     if (!newKlasifikasi.label || !newKlasifikasi.code) return;
     try {
-      await databases.createDocument(DATABASE_ID, COLLECTION_KLASIFIKASI_ID, ID.unique(), {
+      await createItem(NODE_KLASIFIKASI, {
         label: newKlasifikasi.label,
         code: newKlasifikasi.code
       });
@@ -83,10 +82,10 @@ export default function Pengaturan() {
     }
   };
 
-  const handleDelete = async (collectionId, docId, label) => {
+  const handleDelete = async (nodePath, docId, label) => {
     if (!window.confirm(`Hapus ${label}?`)) return;
     try {
-      await databases.deleteDocument(DATABASE_ID, collectionId, docId);
+      await deleteItem(nodePath, docId);
       await logActivity(user.name, `Menghapus item pengaturan: ${label}`);
       setSuccess(`${label} berhasil dihapus`);
       fetchData();
@@ -157,7 +156,7 @@ export default function Pengaturan() {
                   <td><span className="badge">{j.code}</span></td>
                   <td>
                     <button 
-                      onClick={() => handleDelete(COLLECTION_JENIS_ID, j.$id, j.label)} 
+                      onClick={() => handleDelete(NODE_JENIS, j.$id, j.label)} 
                       title="Hapus"
                       style={{ background: 'rgba(242, 184, 181, 0.1)', border: '1px solid rgba(242, 184, 181, 0.2)', color: 'var(--error)', width: '30px', height: '30px', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '6px', cursor: 'pointer', transition: 'all 0.2s' }}
                     >
@@ -209,7 +208,7 @@ export default function Pengaturan() {
                   <td><span className="badge" style={{ background: 'rgba(255, 193, 7, 0.1)', color: '#ffc107' }}>{k.code}</span></td>
                   <td>
                     <button 
-                      onClick={() => handleDelete(COLLECTION_KLASIFIKASI_ID, k.$id, k.label)} 
+                      onClick={() => handleDelete(NODE_KLASIFIKASI, k.$id, k.label)} 
                       title="Hapus"
                       style={{ background: 'rgba(242, 184, 181, 0.1)', border: '1px solid rgba(242, 184, 181, 0.2)', color: 'var(--error)', width: '30px', height: '30px', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '6px', cursor: 'pointer', transition: 'all 0.2s' }}
                     >

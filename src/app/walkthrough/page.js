@@ -59,8 +59,8 @@ export default function WalkthroughPage() {
     doc.setFontSize(26);
     doc.setTextColor(101, 67, 33);
     doc.text('MANUAL OPERASIONAL', pageWidth/2, 155, { align: 'center' });
-    doc.setFontSize(22);
-    doc.text('SISTEM ARSIP DIGITAL', pageWidth/2, 168, { align: 'center' });
+    doc.setFontSize(20);
+    doc.text('SISTEM PENOMORAN DIGITAL OTOMATIS', pageWidth/2, 168, { align: 'center' });
     
     doc.setFontSize(10);
     doc.setTextColor(130, 110, 90);
@@ -91,7 +91,7 @@ export default function WalkthroughPage() {
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(7.5);
       doc.setTextColor(120, 110, 100);
-      doc.text('SISTEM ARSIP DIGITAL | DPTKKUMKM HST', 27, 15);
+      doc.text('SISTEM PENOMORAN DIGITAL OTOMATIS | DPTKKUMKM HST', 27, 15);
       
       doc.setDrawColor(230, 225, 220);
       doc.setLineWidth(0.3);

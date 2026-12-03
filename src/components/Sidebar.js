@@ -64,8 +64,11 @@ export default function Sidebar() {
             <path d="M9 11h6" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" opacity="0.6"/>
             <circle cx="12" cy="18" r="1.5" fill="var(--primary)"/>
           </svg>
-          <div className="navbar-brand-text">
-            <span className="navbar-title"><b>Arsip Dinas</b> </span>
+          <div className="navbar-brand-text" style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.15 }}>
+            <span className="navbar-title"><b>SPDO</b></span>
+            <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)', fontWeight: 500, letterSpacing: '0.2px' }}>
+              Sistem Penomoran Digital Otomatis
+            </span>
           </div>
         </div>
       </Link>
@@ -91,8 +94,11 @@ export default function Sidebar() {
             <div className="navbar-logo">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
             </div>
-            <div className="navbar-brand-text">
-              <span className="navbar-title">Arsip Dinas</span>
+            <div className="navbar-brand-text" style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.15 }}>
+              <span className="navbar-title"><b>SPDO</b></span>
+              <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)', fontWeight: 500 }}>
+                Sistem Penomoran Digital Otomatis
+              </span>
             </div>
           </div>
         </div>
