@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
+import { updateOwnPassword } from '@/lib/firebase';
 
 export default function Sidebar() {
   const pathname = usePathname();
@@ -11,6 +12,11 @@ export default function Sidebar() {
   const [highlightLogin, setHighlightLogin] = useState(false);
   const [openDropdown, setOpenDropdown] = useState(null); // 'surat', 'sistem'
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [showPassModal, setShowPassModal] = useState(false);
+  const [passForm, setPassForm] = useState({ oldPassword: '', newPassword: '', confirmPassword: '' });
+  const [passLoading, setPassLoading] = useState(false);
+  const [passError, setPassError] = useState('');
+  const [passSuccess, setPassSuccess] = useState('');
 
   useEffect(() => {
     setMounted(true);
@@ -192,6 +198,21 @@ export default function Sidebar() {
              <span style={{ fontSize: '0.8rem', fontWeight: 'bold', color: '#e0e0e0', whiteSpace: 'nowrap' }}>
                Halo, {user.name || 'Admin'}
              </span>
+             <button
+               onClick={() => {
+                 setPassForm({ oldPassword: '', newPassword: '', confirmPassword: '' });
+                 setPassError('');
+                 setPassSuccess('');
+                 setShowPassModal(true);
+               }}
+               title="Ubah Password"
+               style={{ padding: '0 0 0 0.6rem', color: 'var(--primary)', border: 'none', background: 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', outline: 'none', borderLeft: '1px solid rgba(255,255,255,0.1)' }}
+             >
+               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                 <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                 <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+               </svg>
+             </button>
              <button onClick={logout} title="Keluar" style={{ padding: '0 0 0 0.6rem', color: '#bdbdbd', border: 'none', background: 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', outline: 'none', borderLeft: '1px solid rgba(255,255,255,0.1)' }}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>
@@ -216,6 +237,95 @@ export default function Sidebar() {
           </Link>
         )}
       </nav>
+
+      {showPassModal && (
+        <div className="modal-overlay" onClick={() => setShowPassModal(false)}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '420px', textAlign: 'left' }}>
+            <h3 style={{ marginTop: 0, marginBottom: '0.25rem' }}>Ubah Password</h3>
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: 0, marginBottom: '1.25rem' }}>
+              Perbarui kata sandi akun Anda ({user?.email}).
+            </p>
+
+            {passError && <div className="alert alert-error" style={{ fontSize: '0.85rem', marginBottom: '1rem' }}>{passError}</div>}
+            {passSuccess && <div className="alert alert-success" style={{ fontSize: '0.85rem', marginBottom: '1rem' }}>{passSuccess}</div>}
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setPassError('');
+                setPassSuccess('');
+                if (passForm.newPassword.length < 6) {
+                  setPassError('Password baru minimal 6 karakter.');
+                  return;
+                }
+                if (passForm.newPassword !== passForm.confirmPassword) {
+                  setPassError('Konfirmasi password baru tidak cocok.');
+                  return;
+                }
+                setPassLoading(true);
+                try {
+                  await updateOwnPassword(passForm.oldPassword, passForm.newPassword);
+                  setPassSuccess('Password berhasil diperbarui.');
+                  setPassForm({ oldPassword: '', newPassword: '', confirmPassword: '' });
+                } catch (err) {
+                  if (err.code === 'auth/wrong-password' || err.code === 'auth/invalid-credential') {
+                    setPassError('Password lama tidak sesuai.');
+                  } else {
+                    setPassError(err.message || 'Gagal memperbarui password.');
+                  }
+                } finally {
+                  setPassLoading(false);
+                }
+              }}
+            >
+              <div className="form-group">
+                <label>Password Lama</label>
+                <input
+                  type="password"
+                  value={passForm.oldPassword}
+                  onChange={(e) => setPassForm({ ...passForm, oldPassword: e.target.value })}
+                  required
+                  placeholder="Masukkan password saat ini"
+                />
+              </div>
+              <div className="form-group">
+                <label>Password Baru</label>
+                <input
+                  type="password"
+                  value={passForm.newPassword}
+                  onChange={(e) => setPassForm({ ...passForm, newPassword: e.target.value })}
+                  required
+                  minLength={6}
+                  placeholder="Minimal 6 karakter"
+                />
+              </div>
+              <div className="form-group">
+                <label>Konfirmasi Password Baru</label>
+                <input
+                  type="password"
+                  value={passForm.confirmPassword}
+                  onChange={(e) => setPassForm({ ...passForm, confirmPassword: e.target.value })}
+                  required
+                  minLength={6}
+                  placeholder="Ulangi password baru"
+                />
+              </div>
+              <div style={{ display: 'flex', gap: '0.5rem', marginTop: '1rem' }}>
+                <button type="submit" className="btn-primary" disabled={passLoading} style={{ flex: 1 }}>
+                  {passLoading ? 'Menyimpan...' : 'Simpan Password'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowPassModal(false)}
+                  style={{ flex: 1, padding: '0.75rem', background: 'transparent', border: '1px solid var(--border-color)', color: 'var(--text-main)', borderRadius: '8px', cursor: 'pointer', fontWeight: '600' }}
+                >
+                  Tutup
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </header>
   );
 }

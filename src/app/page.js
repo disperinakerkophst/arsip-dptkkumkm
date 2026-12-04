@@ -34,6 +34,27 @@ const IconPlus = () => (
 
 const ITEMS_PER_PAGE = 20;
 
+const HERO_TITLES = [
+  ['Kelola Surat Lebih Cepat,', 'Simpan Lebih Aman'],
+  ['Surat Tertata,', 'Kerja Lebih Cepat'],
+  ['Kelola Surat Lebih Cerdas,', 'Bekerja Lebih Berkualitas'],
+  ['Digitalisasi Persuratan untuk', 'Administrasi yang Lebih Efisien'],
+  ['Sederhanakan Proses,', 'Maksimalkan Produktivitas'],
+  ['Nomor Otomatis,', 'Administrasi Praktis'],
+  ['Penomoran hingga Pelacakan Dokumen,', 'Semua Lebih Mudah'],
+  ['Urus Surat Lebih Mudah,', 'Kerja Lebih Terarah'],
+  ['Administrasi Cerdas,', 'Kinerja Berkualitas'],
+  ['Inovasi Digital untuk', 'Administrasi Tanpa Batas'],
+  ['Kelola Surat dalam', 'Satu Sistem Terpadu'],
+  ['Lebih Digital, Lebih Praktis,', 'Lebih Terorganisir'],
+  ['Persuratan Modern,', 'Administrasi Lebih Cerdas'],
+  ['Tata Kelola Surat Lebih Mudah,', 'Cepat, dan Terstruktur'],
+  ['Digitalisasi Persuratan untuk', 'Pelayanan yang Lebih Efisien'],
+  ['Wujudkan Administrasi Surat', 'yang Tertib dan Terintegrasi'],
+  ['Satu Sistem, Penomoran Surat', 'Lebih Terstandarisasi'],
+  ['Transformasi Digital untuk', 'Pengelolaan Surat yang Lebih Baik'],
+];
+
 export default function Home() {
   const router = useRouter();
   const { user, role } = useAuth();
@@ -60,8 +81,26 @@ export default function Home() {
   const [jenisOptions, setJenisOptions] = useState([{ label: 'Semua Jenis', value: '' }]);
   const [showFilters, setShowFilters] = useState(false);
   const [jenisMap, setJenisMap] = useState({});
+  const [heroTitle, setHeroTitle] = useState(HERO_TITLES[0]);
+  const [greeting, setGreeting] = useState('Selamat Datang');
   const searchInputRef = useRef(null);
   const tableRef = useRef(null);
+
+  useEffect(() => {
+    setHeroTitle(HERO_TITLES[Math.floor(Math.random() * HERO_TITLES.length)]);
+
+    const updateGreeting = () => {
+      const hour = new Date().getHours();
+      if (hour >= 4 && hour < 11) setGreeting('Selamat Pagi');
+      else if (hour >= 11 && hour < 15) setGreeting('Selamat Siang');
+      else if (hour >= 15 && hour < 18) setGreeting('Selamat Sore');
+      else setGreeting('Selamat Malam');
+    };
+
+    updateGreeting();
+    const timer = setInterval(updateGreeting, 60000);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     if (user && role) {
@@ -302,7 +341,7 @@ export default function Home() {
       {/* HERO SECTION */}
       <section className="hero-section">
         <div className="hero-badge">🚀 Sistem Penomoran Digital Otomatis</div>
-        <h1 className="hero-title">Kelola Surat Lebih Cepat,<br/>Simpan Lebih Aman</h1>
+        <h1 className="hero-title">{heroTitle[0]}<br/>{heroTitle[1]}</h1>
         <p className="hero-description">
           Selamat datang di Sistem Penomoran Digital Otomatis Dinas Perindustrian, Tenaga Kerja, Koperasi dan Usaha Mikro Kecil Menengah Kabupaten Hulu Sungai Tengah. Platform ini dirancang untuk mengoptimalkan manajemen korespondensi organisasi melalui standardisasi Penomoran Surat Keluar secara otomatis dan pelacakan nomor dokumen berbasis digital.
         </p>
@@ -345,7 +384,8 @@ export default function Home() {
         <div 
           onClick={() => {
             if (tableRef.current) {
-              window.scrollTo({ top: tableRef.current.offsetTop - 100, behavior: 'smooth' });
+              const targetY = tableRef.current.getBoundingClientRect().top + window.scrollY + 40;
+              window.scrollTo({ top: targetY, behavior: 'smooth' });
             }
           }}
           style={{ 
@@ -381,7 +421,7 @@ export default function Home() {
       {user && (
         <div className="welcome-card card">
           <div style={{ flex: 1, minWidth: '300px' }}>
-            <h3 style={{ margin: 0, fontSize: '1.5rem' }}>Selamat Datang Kembali, <span className="username-reveal" style={{ color: 'var(--primary)' }}>{user.name}!</span></h3>
+            <h3 style={{ margin: 0, fontSize: '1.5rem' }}>{greeting}, <span className="username-reveal" style={{ color: 'var(--primary)' }}>{user.name}!</span></h3>
             <p style={{ color: 'var(--text-muted)', marginTop: '0.5rem' }}>
               Pantau aktivitas surat menyurat harian Anda di sini.
             </p>

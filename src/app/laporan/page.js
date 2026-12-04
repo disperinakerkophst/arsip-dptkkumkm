@@ -11,6 +11,10 @@ const BULAN = [
   'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
 ];
 
+const CHART_COLORS = [
+  '#A8C7FA', '#6DD58C', '#F6C177', '#F28B82', '#C58AF9', '#78D9EC', '#FDD663', '#FF9EBB'
+];
+
 export default function LaporanPage() {
   const { user, role, loading: authLoading } = useAuth();
   const router = useRouter();
@@ -26,6 +30,7 @@ export default function LaporanPage() {
   const [totalSurat, setTotalSurat] = useState(0);
   const [loading, setLoading] = useState(false);
   const [pdfPreview, setPdfPreview] = useState(null);
+  const [hoveredSeg, setHoveredSeg] = useState(null);
 
   // State untuk penandatangan
   const [ttd, setTtd] = useState({
@@ -390,6 +395,129 @@ export default function LaporanPage() {
     doc.save(`Laporan_Statistik_${periodName}.pdf`);
   };
 
+  const handleExportExcel = () => {
+    const isMonthly = bulan !== 'all';
+    const periodName = isMonthly ? `${BULAN[parseInt(bulan)]} ${tahun}` : `Tahun ${tahun}`;
+    const filePeriod = isMonthly ? `${BULAN[parseInt(bulan)]}_${tahun}` : `Tahun_${tahun}`;
+
+    const jenisMap = Object.fromEntries(jenisSuratList.map(j => [j.code, j.label]));
+    const klasMap = Object.fromEntries(klasifikasiList.map(k => [k.code, k.label]));
+
+    const sortedDocs = [...allDocsForReport].sort((a, b) => {
+      const tA = new Date(a.tanggalSurat || a.$createdAt || 0).getTime();
+      const tB = new Date(b.tanggalSurat || b.$createdAt || 0).getTime();
+      return tA - tB;
+    });
+
+    const escapeHtml = (val) => String(val ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+
+    const rowsHtml = sortedDocs.length > 0
+      ? sortedDocs.map((d, idx) => {
+          const tglRaw = d.tanggalSurat || d.$createdAt;
+          const tglFormatted = tglRaw
+            ? new Date(tglRaw).toLocaleDateString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric' })
+            : '-';
+          const jenisLabel = jenisMap[d.jenisSurat] ? `${d.jenisSurat} - ${jenisMap[d.jenisSurat]}` : (d.jenisSurat || '-');
+          const klasLabel = klasMap[d.klasifikasiSurat] ? `${d.klasifikasiSurat} - ${klasMap[d.klasifikasiSurat]}` : (d.klasifikasiSurat || '-');
+          return `
+            <tr>
+              <td style="text-align:center;">${idx + 1}</td>
+              <td style="mso-number-format:'\\@'; font-weight:bold;">${escapeHtml(d.nomorSurat || '-')}</td>
+              <td style="text-align:center;">${escapeHtml(tglFormatted)}</td>
+              <td>${escapeHtml(jenisLabel)}</td>
+              <td>${escapeHtml(klasLabel)}</td>
+              <td>${escapeHtml(d.perihal || '-')}</td>
+              <td>${escapeHtml(d.tujuan || d.penerima || '-')}</td>
+              <td>${escapeHtml(d.pembuat || d.createdBy || '-')}</td>
+            </tr>
+          `;
+        }).join('')
+      : `<tr><td colspan="8" style="text-align:center; padding:12px;">Tidak ada data penomoran surat pada periode ini.</td></tr>`;
+
+    const tanggalCetak = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+
+    const htmlContent = `
+      <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+      <head>
+        <meta charset="utf-8" />
+        <style>
+          body { font-family: Arial, sans-serif; font-size: 11pt; }
+          .kop-title-1 { font-size: 13pt; font-weight: bold; text-align: center; }
+          .kop-title-2 { font-size: 14pt; font-weight: bold; text-align: center; }
+          .kop-addr { font-size: 10pt; text-align: center; border-bottom: 3px double #000000; padding-bottom: 6px; }
+          .report-title { font-size: 12pt; font-weight: bold; text-align: center; }
+          table.data { border-collapse: collapse; width: 100%; }
+          table.data th, table.data td { border: 1px solid #000000; padding: 6px 8px; vertical-align: top; }
+          table.data th { background-color: #2c3e50; color: #ffffff; font-weight: bold; text-align: center; }
+        </style>
+      </head>
+      <body>
+        <table>
+          <tr><td colspan="8" class="kop-title-1">PEMERINTAH KABUPATEN HULU SUNGAI TENGAH</td></tr>
+          <tr><td colspan="8" class="kop-title-2">DINAS PERINDUSTRIAN, TENAGA KERJA, KOPERASI DAN UMKM</td></tr>
+          <tr><td colspan="8" class="kop-addr">Jl. H. Sibli Imansyah, Kel. Barabai Barat, Kec. Barabai, Kab. Hulu Sungai Tengah, Kalimantan Selatan 71352</td></tr>
+          <tr><td colspan="8"></td></tr>
+          <tr><td colspan="8" class="report-title">DATA PENOMORAN SURAT KELUAR</td></tr>
+          <tr><td colspan="8" class="report-title">PERIODE: ${escapeHtml(periodName.toUpperCase())}</td></tr>
+          <tr><td colspan="8"></td></tr>
+        </table>
+        <table class="data">
+          <thead>
+            <tr>
+              <th>No</th>
+              <th>Nomor Surat</th>
+              <th>Tanggal Surat</th>
+              <th>Jenis Surat</th>
+              <th>Klasifikasi</th>
+              <th>Perihal</th>
+              <th>Tujuan / Penerima</th>
+              <th>Pembuat</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml}
+          </tbody>
+        </table>
+        <br />
+        <table>
+          <tr>
+            <td colspan="4"></td>
+            <td colspan="4" style="text-align:center;">Barabai, ${escapeHtml(tanggalCetak)}</td>
+          </tr>
+          <tr>
+            <td colspan="4" style="text-align:center;">Mengetahui,<br/>${escapeHtml(ttd.mengetahuiJabatan)}</td>
+            <td colspan="4" style="text-align:center;">Penanggung Jawab,<br/>${escapeHtml(ttd.pjJabatan)}</td>
+          </tr>
+          <tr><td colspan="8"></td></tr>
+          <tr><td colspan="8"></td></tr>
+          <tr>
+            <td colspan="4" style="text-align:center; font-weight:bold;">${escapeHtml(ttd.mengetahuiNama || '..........................................')}</td>
+            <td colspan="4" style="text-align:center; font-weight:bold;">${escapeHtml(ttd.pjNama || '..........................................')}</td>
+          </tr>
+          <tr>
+            <td colspan="4" style="text-align:center;">${ttd.mengetahuiNip ? `NIP. ${escapeHtml(ttd.mengetahuiNip)}` : 'NIP. ..........................................'}</td>
+            <td colspan="4" style="text-align:center;">${ttd.pjNip ? `NIP. ${escapeHtml(ttd.pjNip)}` : 'NIP. ..........................................'}</td>
+          </tr>
+        </table>
+      </body>
+      </html>
+    `;
+
+    const blob = new Blob(['\ufeff', htmlContent], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `Data_Penomoran_Surat_${filePeriod}.xls`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   useEffect(() => {
     if (dataLaporan.length > 0 && !loading) {
       const doc = generatePDF();
@@ -428,64 +556,6 @@ export default function LaporanPage() {
           >
             {tahunPilihan.map(t => <option key={t} value={t}>{t}</option>)}
           </select>
-
-          {(role === 'superadmin' || role === 'admin' || role === 'pembuat_surat') && (
-            <button onClick={handleExportPDF} className="btn-primary" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', borderRadius: '8px' }}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                <polyline points="7 10 12 15 17 10"></polyline>
-                <line x1="12" y1="15" x2="12" y2="3"></line>
-              </svg>
-              Unduh PDF
-            </button>
-          )}
-        </div>
-      </div>
-
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem', marginBottom: '2rem' }}>
-        <div style={{ background: 'rgba(168, 199, 250, 0.05)', padding: '1.5rem', borderRadius: '16px', border: '1px solid var(--primary)' }}>
-          <div style={{ fontSize: '0.9rem', color: 'var(--primary)', fontWeight: '700' }}>
-            Total Surat ({bulan === 'all' ? tahun : BULAN[parseInt(bulan)] + ' ' + tahun})
-          </div>
-          <div style={{ fontSize: '2.5rem', fontWeight: '800', color: 'var(--text-main)', marginTop: '0.5rem' }}>{totalSurat}</div>
-        </div>
-
-        {/* Form Input Penandatangan */}
-        <div style={{ background: 'rgba(255,255,255,0.02)', padding: '1.25rem', borderRadius: '16px', border: '1px solid var(--border-color)', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-          <div>
-            <div style={{ fontSize: '0.8rem', fontWeight: 'bold', marginBottom: '0.5rem', color: 'var(--primary)' }}>MENGETAHUI</div>
-            <input 
-              type="text" 
-              placeholder="Nama Pejabat" 
-              value={ttd.mengetahuiNama} 
-              onChange={e => setTtd({...ttd, mengetahuiNama: e.target.value})}
-              style={{ width: '100%', padding: '0.4rem', borderRadius: '4px', background: 'rgba(0,0,0,0.2)', border: '1px solid var(--border-color)', color: 'white', marginBottom: '0.4rem', fontSize: '0.85rem' }}
-            />
-            <input 
-              type="text" 
-              placeholder="NIP Pejabat" 
-              value={ttd.mengetahuiNip} 
-              onChange={e => setTtd({...ttd, mengetahuiNip: e.target.value})}
-              style={{ width: '100%', padding: '0.4rem', borderRadius: '4px', background: 'rgba(0,0,0,0.2)', border: '1px solid var(--border-color)', color: 'white', fontSize: '0.85rem' }}
-            />
-          </div>
-          <div>
-            <div style={{ fontSize: '0.8rem', fontWeight: 'bold', marginBottom: '0.5rem', color: 'var(--primary)' }}>PENANGGUNG JAWAB</div>
-            <input 
-              type="text" 
-              placeholder="Nama Admin" 
-              value={ttd.pjNama} 
-              onChange={e => setTtd({...ttd, pjNama: e.target.value})}
-              style={{ width: '100%', padding: '0.4rem', borderRadius: '4px', background: 'rgba(0,0,0,0.2)', border: '1px solid var(--border-color)', color: 'white', marginBottom: '0.4rem', fontSize: '0.85rem' }}
-            />
-            <input 
-              type="text" 
-              placeholder="NIP Admin (Opsional)" 
-              value={ttd.pjNip} 
-              onChange={e => setTtd({...ttd, pjNip: e.target.value})}
-              style={{ width: '100%', padding: '0.4rem', borderRadius: '4px', background: 'rgba(0,0,0,0.2)', border: '1px solid var(--border-color)', color: 'white', fontSize: '0.85rem' }}
-            />
-          </div>
         </div>
       </div>
 
@@ -495,60 +565,305 @@ export default function LaporanPage() {
           <p>Menganalisis data arsip...</p>
         </div>
       ) : (
-        <div className="table-container" style={{ border: '1px solid var(--border-color)', borderRadius: '16px', overflow: 'hidden' }}>
-          <table style={{ borderCollapse: 'collapse', width: '100%', borderSpacing: 0 }}>
-            <thead>
-              <tr style={{ background: 'rgba(255,255,255,0.02)' }}>
-                <th style={{ padding: '1.25rem', borderBottom: '1px solid var(--border-color)', textAlign: 'left' }}>
-                  {bulan === 'all' ? "Bulan" : "Tanggal"}
-                </th>
-                <th style={{ padding: '1.25rem', borderBottom: '1px solid var(--border-color)', textAlign: 'center', width: '100px' }}>Total</th>
-                <th style={{ padding: '1.25rem', borderBottom: '1px solid var(--border-color)', textAlign: 'left' }}>Rincian Per Jenis</th>
-              </tr>
-            </thead>
-            <tbody>
-              {dataLaporan.map((item, idx) => (
-                <tr key={idx} style={{ borderBottom: idx < dataLaporan.length - 1 ? '1px solid var(--border-color)' : 'none', transition: 'background 0.2s' }}>
-                  <td style={{ padding: '1.25rem', fontWeight: '700' }}>{item.label}</td>
-                  <td style={{ padding: '1.25rem', textAlign: 'center' }}>
-                    <span style={{ fontSize: '1.1rem', fontWeight: '800', color: 'var(--primary)' }}>{item.total}</span>
-                  </td>
-                  <td style={{ padding: '1.25rem' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                      <div style={{ 
-                        height: '8px', 
-                        background: 'rgba(168, 199, 250, 0.1)', 
-                        borderRadius: '4px', 
-                        width: '100%',
-                        overflow: 'hidden'
-                      }}>
-                        <div style={{ 
-                          height: '100%', 
-                          background: 'var(--primary)', 
-                          width: `${(item.total / maxVal) * 100}%`,
-                          transition: 'width 0.8s ease-out'
-                        }}></div>
-                      </div>
-                      {item.total > 0 && (
-                        <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-                          {jenisSuratList.map(j => item.counts[j.code] > 0 ? (
-                            <span key={j.code} style={{ fontSize: '0.75rem', background: 'rgba(255,255,255,0.05)', padding: '0.2rem 0.6rem', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.1)' }}>
-                              <strong>{j.code}:</strong> {item.counts[j.code]}
-                            </span>
-                          ) : null)}
-                          {item.lainnya > 0 && (
-                            <span style={{ fontSize: '0.75rem', background: 'rgba(255,255,255,0.05)', padding: '0.2rem 0.6rem', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.1)' }}>
-                              <strong>Lainnya:</strong> {item.lainnya}
-                            </span>
-                          )}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+          {/* Vertical Bar Chart */}
+          <div style={{
+            background: 'rgba(255, 255, 255, 0.02)',
+            borderRadius: '16px',
+            padding: '1.5rem',
+            boxShadow: '0 10px 30px -10px rgba(0, 0, 0, 0.5)'
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: '700' }}>Grafik Penomoran Surat</h3>
+                <p style={{ margin: '0.2rem 0 0', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                  Distribusi {bulan === 'all' ? `bulanan tahun ${tahun}` : `harian bulan ${BULAN[parseInt(bulan)]} ${tahun}`}
+                </p>
+              </div>
+              <span style={{ fontSize: '0.75rem', color: 'var(--primary)', background: 'rgba(168, 199, 250, 0.1)', padding: '0.3rem 0.75rem', borderRadius: '999px', fontWeight: '600' }}>
+                Maks: {maxVal} surat
+              </span>
+            </div>
+
+            <div style={{ overflowX: 'auto', paddingBottom: '0.5rem' }}>
+              <div style={{
+                position: 'relative',
+                minWidth: bulan === 'all' ? '600px' : '760px',
+                height: '275px',
+                display: 'flex',
+                alignItems: 'flex-end',
+                gap: bulan === 'all' ? '0.75rem' : '0.35rem',
+                padding: '3.5rem 0.5rem 0.25rem',
+                borderBottom: '1px solid rgba(255, 255, 255, 0.1)'
+              }}>
+                {/* Subtle horizontal gridlines */}
+                {[0.25, 0.5, 0.75, 1].map((ratio) => (
+                  <div
+                    key={ratio}
+                    style={{
+                      position: 'absolute',
+                      left: 0,
+                      right: 0,
+                      bottom: `${ratio * 190}px`,
+                      borderTop: '1px dashed rgba(255, 255, 255, 0.06)',
+                      pointerEvents: 'none'
+                    }}
+                  />
+                ))}
+
+                {dataLaporan.map((item, idx) => {
+                  const totalHeightPx = item.total > 0 ? Math.max((item.total / maxVal) * 190, 8) : 2;
+                  const segments = [];
+                  jenisSuratList.forEach((j, jIdx) => {
+                    const count = item.counts[j.code] || 0;
+                    if (count > 0) {
+                      segments.push({
+                        key: j.code,
+                        label: j.label || j.code,
+                        count,
+                        color: CHART_COLORS[jIdx % CHART_COLORS.length]
+                      });
+                    }
+                  });
+                  if (item.lainnya > 0) {
+                    segments.push({
+                      key: 'Lainnya',
+                      label: 'Lainnya',
+                      count: item.lainnya,
+                      color: '#9AA0A6'
+                    });
+                  }
+
+                  const activeHover = hoveredSeg && hoveredSeg.barIdx === idx ? hoveredSeg : null;
+
+                  return (
+                    <div
+                      key={idx}
+                      style={{
+                        flex: 1,
+                        position: 'relative',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'flex-end',
+                        height: '100%',
+                        minWidth: bulan === 'all' ? '36px' : '18px'
+                      }}
+                    >
+                      {activeHover && (
+                        <div style={{
+                          position: 'absolute',
+                          bottom: `${totalHeightPx + 28}px`,
+                          left: '50%',
+                          transform: 'translateX(-50%)',
+                          background: 'rgba(20, 22, 25, 0.96)',
+                          border: `1px solid ${activeHover.color}`,
+                          color: '#fff',
+                          padding: '0.3rem 0.55rem',
+                          borderRadius: '8px',
+                          fontSize: '0.72rem',
+                          whiteSpace: 'nowrap',
+                          zIndex: 20,
+                          pointerEvents: 'none',
+                          boxShadow: `0 6px 18px rgba(0,0,0,0.55), 0 0 10px ${activeHover.color}40`
+                        }}>
+                          <span style={{ color: activeHover.color, fontWeight: '700' }}>{activeHover.key}</span>: <strong>{activeHover.count}</strong>
                         </div>
                       )}
+                      <span style={{
+                        fontSize: bulan === 'all' ? '0.75rem' : '0.65rem',
+                        fontWeight: '700',
+                        color: item.total > 0 ? 'var(--primary)' : 'rgba(255,255,255,0.25)',
+                        marginBottom: '0.35rem'
+                      }}>
+                        {item.total}
+                      </span>
+                      <div style={{
+                        width: '100%',
+                        maxWidth: bulan === 'all' ? '36px' : '18px',
+                        height: `${totalHeightPx}px`,
+                        display: 'flex',
+                        flexDirection: 'column-reverse',
+                        borderRadius: '6px 6px 2px 2px',
+                        overflow: 'visible',
+                        background: item.total > 0 ? 'transparent' : 'rgba(255, 255, 255, 0.06)',
+                        boxShadow: item.total > 0 ? '0 4px 14px rgba(0, 0, 0, 0.35)' : 'none',
+                        transition: 'height 0.6s cubic-bezier(0.22, 1, 0.36, 1)'
+                      }}>
+                        {segments.map((seg, sIdx) => {
+                          const isHovered = activeHover && activeHover.key === seg.key;
+                          const isTop = sIdx === segments.length - 1;
+                          const isBottom = sIdx === 0;
+                          return (
+                            <div
+                              key={seg.key}
+                              title={`${seg.label} (${seg.key}): ${seg.count} surat`}
+                              onMouseEnter={() => setHoveredSeg({ barIdx: idx, ...seg })}
+                              onMouseLeave={() => setHoveredSeg(null)}
+                              style={{
+                                width: '100%',
+                                height: `${(seg.count / item.total) * 100}%`,
+                                minHeight: '3px',
+                                backgroundColor: seg.color,
+                                borderTop: '1px solid rgba(0,0,0,0.18)',
+                                borderTopLeftRadius: isTop ? '6px' : 0,
+                                borderTopRightRadius: isTop ? '6px' : 0,
+                                borderBottomLeftRadius: isBottom ? '2px' : 0,
+                                borderBottomRightRadius: isBottom ? '2px' : 0,
+                                cursor: 'pointer',
+                                transform: isHovered ? 'scaleX(1.16)' : 'scaleX(1)',
+                                filter: isHovered ? 'brightness(1.25)' : 'none',
+                                boxShadow: isHovered ? `0 0 12px ${seg.color}99` : 'none',
+                                zIndex: isHovered ? 5 : 1,
+                                transition: 'transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease, box-shadow 0.2s ease'
+                              }}
+                            />
+                          );
+                        })}
+                      </div>
                     </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  );
+                })}
+              </div>
+
+              {/* X-Axis Labels */}
+              <div style={{
+                minWidth: bulan === 'all' ? '600px' : '760px',
+                display: 'flex',
+                gap: bulan === 'all' ? '0.75rem' : '0.35rem',
+                padding: '0.5rem 0.5rem 0'
+              }}>
+                {dataLaporan.map((item, idx) => {
+                  const shortLabel = bulan === 'all' ? item.label.slice(0, 3) : item.label.split(' ')[0];
+                  return (
+                    <div
+                      key={idx}
+                      style={{
+                        flex: 1,
+                        textAlign: 'center',
+                        fontSize: bulan === 'all' ? '0.75rem' : '0.65rem',
+                        fontWeight: '600',
+                        color: 'var(--text-muted)',
+                        minWidth: bulan === 'all' ? '36px' : '18px'
+                      }}
+                    >
+                      {shortLabel}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Legend Rincian Per Jenis (hanya yang sudah ada datanya) */}
+            <div style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: '0.75rem',
+              marginTop: '1rem',
+              paddingTop: '0.85rem',
+              borderTop: '1px solid rgba(255, 255, 255, 0.06)'
+            }}>
+              {jenisSuratList
+                .filter(j => dataLaporan.some(d => (d.counts[j.code] || 0) > 0))
+                .map((j) => {
+                  const jIdx = jenisSuratList.findIndex(item => item.code === j.code);
+                  return (
+                    <div key={j.code} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                      <span style={{
+                        width: '10px',
+                        height: '10px',
+                        borderRadius: '3px',
+                        backgroundColor: CHART_COLORS[jIdx % CHART_COLORS.length],
+                        display: 'inline-block'
+                      }} />
+                      <strong style={{ color: 'var(--text-main)' }}>{j.code}</strong>
+                      {j.label ? <span>({j.label})</span> : null}
+                    </div>
+                  );
+                })}
+              {dataLaporan.some(d => d.lainnya > 0) && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                  <span style={{
+                    width: '10px',
+                    height: '10px',
+                    borderRadius: '3px',
+                    backgroundColor: '#9AA0A6',
+                    display: 'inline-block'
+                  }} />
+                  <strong style={{ color: 'var(--text-main)' }}>Lainnya</strong>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem' }}>
+            <div style={{ background: 'rgba(168, 199, 250, 0.05)', padding: '1.5rem', borderRadius: '16px', border: '1px solid var(--primary)' }}>
+              <div style={{ fontSize: '0.9rem', color: 'var(--primary)', fontWeight: '700' }}>
+                Total Surat ({bulan === 'all' ? tahun : BULAN[parseInt(bulan)] + ' ' + tahun})
+              </div>
+              <div style={{ fontSize: '2.5rem', fontWeight: '800', color: 'var(--text-main)', marginTop: '0.5rem' }}>{totalSurat}</div>
+            </div>
+
+            {/* Form Input Penandatangan */}
+            <div style={{ background: 'rgba(255,255,255,0.02)', padding: '1.25rem', borderRadius: '16px', border: '1px solid var(--border-color)', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+              <div>
+                <div style={{ fontSize: '0.8rem', fontWeight: 'bold', marginBottom: '0.5rem', color: 'var(--primary)' }}>MENGETAHUI</div>
+                <input 
+                  type="text" 
+                  placeholder="Nama Pejabat" 
+                  value={ttd.mengetahuiNama} 
+                  onChange={e => setTtd({...ttd, mengetahuiNama: e.target.value})}
+                  style={{ width: '100%', padding: '0.4rem', borderRadius: '4px', background: 'rgba(0,0,0,0.2)', border: '1px solid var(--border-color)', color: 'white', marginBottom: '0.4rem', fontSize: '0.85rem' }}
+                />
+                <input 
+                  type="text" 
+                  placeholder="NIP Pejabat" 
+                  value={ttd.mengetahuiNip} 
+                  onChange={e => setTtd({...ttd, mengetahuiNip: e.target.value})}
+                  style={{ width: '100%', padding: '0.4rem', borderRadius: '4px', background: 'rgba(0,0,0,0.2)', border: '1px solid var(--border-color)', color: 'white', fontSize: '0.85rem' }}
+                />
+              </div>
+              <div>
+                <div style={{ fontSize: '0.8rem', fontWeight: 'bold', marginBottom: '0.5rem', color: 'var(--primary)' }}>PENANGGUNG JAWAB</div>
+                <input 
+                  type="text" 
+                  placeholder="Nama Admin" 
+                  value={ttd.pjNama} 
+                  onChange={e => setTtd({...ttd, pjNama: e.target.value})}
+                  style={{ width: '100%', padding: '0.4rem', borderRadius: '4px', background: 'rgba(0,0,0,0.2)', border: '1px solid var(--border-color)', color: 'white', marginBottom: '0.4rem', fontSize: '0.85rem' }}
+                />
+                <input 
+                  type="text" 
+                  placeholder="NIP Admin (Opsional)" 
+                  value={ttd.pjNip} 
+                  onChange={e => setTtd({...ttd, pjNip: e.target.value})}
+                  style={{ width: '100%', padding: '0.4rem', borderRadius: '4px', background: 'rgba(0,0,0,0.2)', border: '1px solid var(--border-color)', color: 'white', fontSize: '0.85rem' }}
+                />
+              </div>
+            </div>
+          </div>
+
+          {(role === 'superadmin' || role === 'admin' || role === 'pembuat_surat') && (
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', flexWrap: 'wrap' }}>
+              <button onClick={handleExportPDF} className="btn-primary" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', borderRadius: '8px' }}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                Unduh PDF
+              </button>
+              <button onClick={handleExportExcel} className="btn-primary" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', borderRadius: '8px', background: '#1e7e34' }}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
+                  <line x1="16" y1="13" x2="8" y2="13"></line>
+                  <line x1="16" y1="17" x2="8" y2="17"></line>
+                </svg>
+                Unduh Excel
+              </button>
+            </div>
+          )}
         </div>
       )}
 

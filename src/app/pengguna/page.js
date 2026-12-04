@@ -1,6 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { getList, createItem, updateItem, deleteItem, registerAuthUser, NODE_USERS } from '@/lib/firebase';
+import { getList, createItem, updateItem, deleteItem, registerAuthUser, updateOtherAuthPassword, updateOwnPassword, NODE_USERS } from '@/lib/firebase';
 import { useAuth } from '@/context/AuthContext';
 import { useRouter } from 'next/navigation';
 import { logActivity } from '@/lib/audit';
@@ -17,6 +17,7 @@ export default function PenggunaPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
   const [editingId, setEditingId] = useState(null);
+  const [editingMeta, setEditingMeta] = useState({ email: '', oldPassword: '', userId: '' });
   const [formData, setFormData] = useState({
     username: '',
     displayName: '',
@@ -67,14 +68,37 @@ export default function PenggunaPage() {
 
     try {
       if (editingId) {
-        // Edit Mode - Simpan bidang di dalam string role: role[BIDANG]
+        // Edit Mode - Update password di Firebase Auth jika diisi
+        const newPass = formData.password.trim();
+        if (newPass) {
+          if (newPass.length < 6) {
+            throw new Error('Password baru minimal 6 karakter.');
+          }
+          if (editingMeta.email && editingMeta.oldPassword) {
+            await updateOtherAuthPassword(editingMeta.email, editingMeta.oldPassword, newPass);
+          } else if (editingMeta.userId && editingMeta.userId === user?.uid) {
+            const currentPass = window.prompt('Masukkan password lama Anda saat ini untuk verifikasi Firebase Auth:');
+            if (!currentPass) {
+              throw new Error('Verifikasi password lama dibatalkan.');
+            }
+            await updateOwnPassword(currentPass, newPass);
+          } else {
+            throw new Error('Password lama user ini tidak tersimpan di database. Minta user mengganti password melalui ikon gembok (Ubah Password) di navbar.');
+          }
+        }
+
+        const updatedNama = editingMeta.email
+          ? `${formData.username}|${formData.displayName || formData.username}|${editingMeta.email}|${newPass || editingMeta.oldPassword}`
+          : formData.username;
+
         await updateItem(NODE_USERS, editingId, {
-          nama: formData.username,
+          nama: updatedNama,
           role: `${formData.role}[${formData.bidang}]`
         });
-        await logActivity(user?.name, `Mengubah data pengguna: ${formData.username} menjadi role ${formData.role} (${formData.bidang})`);
+        await logActivity(user?.name, `Mengubah data pengguna: ${formData.username}${newPass ? ' (termasuk password)' : ''} menjadi role ${formData.role} (${formData.bidang})`);
         setSuccessMsg(`Berhasil memperbarui data Admin: ${formData.username}`);
         setEditingId(null);
+        setEditingMeta({ email: '', oldPassword: '' });
         setFormData({ username: '', displayName: '', email: '', password: '', role: '', bidang: '' });
         fetchUsers();
       } else {
@@ -120,11 +144,28 @@ export default function PenggunaPage() {
       userBidang = parts[1].replace(']', '');
     }
 
+    const rawNama = u.nama || '';
+    let parsedUsername = rawNama;
+    let parsedDisplayName = rawNama;
+    let parsedEmail = '';
+    let parsedOldPassword = '';
+
+    if (rawNama.includes('|')) {
+      const parts = rawNama.split('|');
+      if (parts.length >= 4) {
+        [parsedUsername, parsedDisplayName, parsedEmail, parsedOldPassword] = parts;
+      } else if (parts.length >= 2) {
+        [parsedUsername, parsedEmail, parsedOldPassword = ''] = parts;
+        parsedDisplayName = parsedUsername;
+      }
+    }
+
     setEditingId(u.$id);
+    setEditingMeta({ email: parsedEmail, oldPassword: parsedOldPassword, userId: u.userId || '' });
     setFormData({
-      username: u.nama,
-      displayName: '',
-      email: '', 
+      username: parsedUsername,
+      displayName: parsedDisplayName,
+      email: parsedEmail,
       password: '',
       role: baseRole,
       bidang: userBidang
@@ -135,6 +176,7 @@ export default function PenggunaPage() {
 
   const handleCancelEdit = () => {
     setEditingId(null);
+    setEditingMeta({ email: '', oldPassword: '', userId: '' });
     setFormData({ username: '', displayName: '', email: '', password: '', role: '', bidang: '' });
     setSuccessMsg('');
     setError('');
@@ -245,16 +287,15 @@ export default function PenggunaPage() {
               </p>
             </div>
             
-            <div className="form-group" style={{ display: editingId ? 'none' : 'block' }}>
-              <label>Sandi Rahasia</label>
+            <div className="form-group">
+              <label>{editingId ? 'Sandi Rahasia Baru (Opsional)' : 'Sandi Rahasia'}</label>
               <input 
                 type="password" 
                 value={formData.password} 
                 onChange={e => setFormData({...formData, password: e.target.value})} 
                 required={!editingId}
-                disabled={editingId}
-                minLength={8}
-                placeholder="Minimal 8 karakter"
+                minLength={editingId ? 6 : 8}
+                placeholder={editingId ? 'Kosongkan jika tidak ingin mengubah sandi' : 'Minimal 8 karakter'}
               />
             </div>
             

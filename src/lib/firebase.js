@@ -1,5 +1,13 @@
 import { initializeApp, getApps } from 'firebase/app';
-import { getAuth, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
+import {
+  getAuth,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  updatePassword,
+  EmailAuthProvider,
+  reauthenticateWithCredential,
+  signOut,
+} from 'firebase/auth';
 import { getDatabase, ref, get, set, push, update, remove, query, limitToFirst } from 'firebase/database';
 
 export const firebaseConfig = {
@@ -169,5 +177,57 @@ export const registerAuthUser = async (email, password) => {
     return cred.user;
   } finally {
     await signOut(secondaryAuth).catch(() => {});
+  }
+};
+
+/**
+ * Mengubah password user lain di Firebase Authentication menggunakan secondary app
+ * agar sesi Superadmin yang sedang login tidak ter-logout.
+ */
+export const updateOtherAuthPassword = async (email, oldPassword, newPassword) => {
+  if (!isFirebaseConfigured) {
+    throw new Error('Konfigurasi Firebase belum diisi di .env.local');
+  }
+  if (!email || !oldPassword) {
+    throw new Error('Email atau password lama user tidak ditemukan untuk verifikasi Firebase Auth.');
+  }
+  const secondaryApp =
+    getApps().find((a) => a.name === 'secondary') ||
+    initializeApp(firebaseConfig, 'secondary');
+  const secondaryAuth = getAuth(secondaryApp);
+  try {
+    const cred = await signInWithEmailAndPassword(secondaryAuth, email, oldPassword);
+    await updatePassword(cred.user, newPassword);
+  } finally {
+    await signOut(secondaryAuth).catch(() => {});
+  }
+};
+
+/**
+ * Mengubah password user yang sedang login (self-service) dan menyinkronkan ke node users RTDB.
+ */
+export const updateOwnPassword = async (currentPassword, newPassword) => {
+  const firebaseAuth = requireAuth();
+  const currentUser = firebaseAuth.currentUser;
+  if (!currentUser || !currentUser.email) {
+    throw new Error('Sesi login tidak ditemukan.');
+  }
+
+  const credential = EmailAuthProvider.credential(currentUser.email, currentPassword);
+  await reauthenticateWithCredential(currentUser, credential);
+  await updatePassword(currentUser, newPassword);
+
+  // Sinkronkan password baru ke node users di RTDB jika format nama memakai pemisah '|'
+  const usersList = await getList(NODE_USERS);
+  const userDoc = usersList.find((u) => u.userId === currentUser.uid);
+  if (userDoc && (userDoc.nama || '').includes('|')) {
+    const parts = userDoc.nama.split('|');
+    if (parts.length >= 4) {
+      parts[3] = newPassword;
+      await updateItem(NODE_USERS, userDoc.$id, { nama: parts.join('|') });
+    } else if (parts.length === 3) {
+      parts[2] = newPassword;
+      await updateItem(NODE_USERS, userDoc.$id, { nama: parts.join('|') });
+    }
   }
 };
