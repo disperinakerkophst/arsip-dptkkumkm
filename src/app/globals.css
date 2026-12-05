@@ -1686,9 +1686,54 @@ tr:hover td {
     align-self: center;
   }
 
-  /* Hide "No" column in stacked mode to save space */
+  /* Show "No" as a compact badge on the top-right of each mobile card */
   .table-responsive-stack td[data-label="No"] {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    top: 0.85rem;
+    right: 1rem;
+    padding: 0.2rem 0.55rem !important;
+    border-radius: 999px;
+    background: rgba(168, 199, 250, 0.12);
+    color: var(--primary) !important;
+    font-size: 0.75rem !important;
+    font-weight: 700;
+    border-bottom: none !important;
+    min-width: 1.75rem;
+  }
+
+  .table-responsive-stack td[data-label="No"]::before {
     display: none;
+  }
+
+  /* Keep Status, Tanggal, and Pembuat on a single compact horizontal row */
+  .table-responsive-stack td[data-label="Status"],
+  .table-responsive-stack td[data-label="Tanggal"],
+  .table-responsive-stack td[data-label="Pembuat"] {
+    display: inline-flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    width: auto !important;
+    padding: 0.15rem 0.5rem 0.45rem 0 !important;
+    border-bottom: none !important;
+    vertical-align: middle;
+  }
+
+  .table-responsive-stack td[data-label="Status"]::before,
+  .table-responsive-stack td[data-label="Tanggal"]::before,
+  .table-responsive-stack td[data-label="Pembuat"]::before {
+    display: none;
+  }
+
+  .table-responsive-stack td[data-label="Pembuat"] {
+    padding-right: 2.75rem !important;
+  }
+
+  .table-responsive-stack td[data-label="Nomor Surat"] {
+    border-top: 1px solid rgba(255, 255, 255, 0.05) !important;
+    padding-top: 0.55rem !important;
   }
 }
 

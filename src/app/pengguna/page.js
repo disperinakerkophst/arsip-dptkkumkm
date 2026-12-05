@@ -360,7 +360,7 @@ export default function PenggunaPage() {
             <div style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>Belum ada data di Collection.</div>
           ) : (
             <div className="table-container" style={{ border: '1px solid var(--border-color)', borderRadius: '8px' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <table className="table-responsive-stack" style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead style={{ backgroundColor: 'rgba(255,255,255,0.05)' }}>
                   <tr>
                     <th style={{ padding: '0.75rem 1rem', borderBottom: '1px solid var(--border-color)', textAlign: 'left' }}>Username</th>
@@ -408,11 +408,11 @@ export default function PenggunaPage() {
                       
                       return (
                         <tr key={u.$id} style={{ borderBottom: idx < users.length - 1 ? '1px dashed rgba(255,255,255,0.05)' : 'none' }}>
-                          <td style={{ padding: '0.75rem 1rem' }}>
+                          <td data-label="Username" style={{ padding: '0.75rem 1rem' }}>
                             <div style={{ fontWeight: 'bold' }}>{displayNama}</div>
                             <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>User: @{username}</div>
                           </td>
-                          <td style={{ padding: '0.75rem 1rem' }}>
+                          <td data-label="Email & Password" style={{ padding: '0.75rem 1rem' }}>
                             <div style={{ fontSize: '0.85rem' }}>{email}</div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.25rem' }}>
                               <span style={{ fontSize: '0.85rem', color: 'var(--primary)', fontWeight: 'mono' }}>
@@ -435,7 +435,7 @@ export default function PenggunaPage() {
                               </button>
                             </div>
                           </td>
-                          <td style={{ padding: '0.75rem 1rem' }}>
+                          <td data-label="Role" style={{ padding: '0.75rem 1rem' }}>
                             <span className="badge" style={
                               displayRole === 'superadmin' 
                                 ? { backgroundColor: 'rgba(255,193,7,0.1)', color: '#ffc107', border: '1px solid #ffc107' }
@@ -449,7 +449,7 @@ export default function PenggunaPage() {
                               ({displayBidang})
                             </span>
                           </td>
-                        <td style={{ padding: '0.75rem 1rem', textAlign: 'right' }}>
+                        <td data-label="Aksi" style={{ padding: '0.75rem 1rem', textAlign: 'right' }}>
                           <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
                             <button 
                               onClick={() => handleEdit(u)} 
