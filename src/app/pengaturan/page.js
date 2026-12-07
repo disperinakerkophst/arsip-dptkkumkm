@@ -19,6 +19,14 @@ export default function Pengaturan() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
+  // States for Bulk Import & Preview Klasifikasi
+  const [showBulkModal, setShowBulkModal] = useState(false);
+  const [bulkText, setBulkText] = useState('');
+  const [previewRows, setPreviewRows] = useState([]);
+  const [duplicateMode, setDuplicateMode] = useState('skip'); // 'skip' | 'overwrite'
+  const [importing, setImporting] = useState(false);
+  const [importProgress, setImportProgress] = useState('');
+
   useEffect(() => {
     if (!authLoading && (!user || role !== 'superadmin')) {
       router.push('/');
@@ -93,6 +101,192 @@ export default function Pengaturan() {
       setError("Gagal menghapus: " + err.message);
     }
   };
+
+  const handleExportKlasifikasiExcel = () => {
+    const escapeHtml = (val) => String(val ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+
+    const rowsHtml = klasifikasiList.length > 0
+      ? klasifikasiList.map((k) => `
+          <tr>
+            <td>${escapeHtml(k.label)}</td>
+            <td style="mso-number-format:'\\@';">${escapeHtml(k.code)}</td>
+          </tr>
+        `).join('')
+      : '<tr><td colspan="2">Belum ada data</td></tr>';
+
+    const html = `
+      <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+      <head><meta charset="utf-8" /></head>
+      <body>
+        <table border="1" style="border-collapse:collapse;">
+          <thead>
+            <tr>
+              <th style="background:#2c3e50;color:#fff;">Label</th>
+              <th style="background:#2c3e50;color:#fff;">Kode</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </body>
+      </html>
+    `;
+
+    const blob = new Blob(['\ufeff', html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'Klasifikasi_Surat.xls';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleDownloadTemplateCSV = () => {
+    const csv = 'Label,Kode\nKepegawaian,800\nKeuangan,900\n';
+    const blob = new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'Template_Klasifikasi_Surat.csv';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const parseAndValidateBulk = (rawText) => {
+    setBulkText(rawText);
+    const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    if (lines.length === 0) {
+      setPreviewRows([]);
+      return;
+    }
+
+    const existingCodes = new Set(klasifikasiList.map(k => String(k.code || '').trim().toLowerCase()));
+    const seenInFile = new Set();
+    const parsed = [];
+
+    lines.forEach((line, idx) => {
+      const parts = line.includes('\t')
+        ? line.split('\t')
+        : line.includes(';')
+          ? line.split(';')
+          : line.split(',');
+
+      const label = (parts[0] || '').replace(/^"|"$/g, '').trim();
+      const code = (parts[1] || '').replace(/^"|"$/g, '').trim();
+
+      if (idx === 0 && label.toLowerCase() === 'label' && (code.toLowerCase() === 'kode' || code.toLowerCase() === 'code')) {
+        return;
+      }
+
+      let status = 'valid';
+      let reason = 'Siap disimpan';
+
+      if (!label || !code) {
+        status = 'error';
+        reason = !code && !label ? 'Label & Kode kosong' : !code ? 'Kode kosong' : 'Label kosong';
+      } else {
+        const normCode = code.toLowerCase();
+        if (seenInFile.has(normCode)) {
+          status = 'duplicate';
+          reason = 'Duplikat di dalam file';
+        } else if (existingCodes.has(normCode)) {
+          status = 'duplicate';
+          reason = 'Kode sudah ada di database';
+        }
+        seenInFile.add(normCode);
+      }
+
+      parsed.push({ rowNum: idx + 1, label, code, status, reason });
+    });
+
+    setPreviewRows(parsed);
+  };
+
+  const loadSheetJS = () => new Promise((resolve, reject) => {
+    if (typeof window !== 'undefined' && window.XLSX) return resolve(window.XLSX);
+    const script = document.createElement('script');
+    script.src = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
+    script.onload = () => resolve(window.XLSX);
+    script.onerror = () => reject(new Error('Gagal memuat library pembaca Excel.'));
+    document.head.appendChild(script);
+  });
+
+  const handleFileUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const ext = file.name.split('.').pop()?.toLowerCase();
+
+    if (ext === 'xlsx' || ext === 'xls') {
+      try {
+        const XLSX = await loadSheetJS();
+        const buffer = await file.arrayBuffer();
+        const workbook = XLSX.read(buffer, { type: 'array' });
+        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '' });
+        const tsvText = rows
+          .filter(r => Array.isArray(r) && r.some(cell => String(cell).trim() !== ''))
+          .map(r => `${String(r[0] ?? '').trim()}\t${String(r[1] ?? '').trim()}`)
+          .join('\n');
+        parseAndValidateBulk(tsvText);
+      } catch (err) {
+        console.error(err);
+        setError('Gagal membaca file Excel. Pastikan format .xlsx/.xls valid.');
+      }
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      parseAndValidateBulk(String(ev.target?.result || ''));
+    };
+    reader.readAsText(file);
+  };
+
+  const handleBulkSave = async () => {
+    const rowsToSave = previewRows.filter(r =>
+      r.status === 'valid' || (duplicateMode === 'overwrite' && r.status === 'duplicate' && r.label && r.code)
+    );
+    if (rowsToSave.length === 0) return;
+
+    setImporting(true);
+    setError('');
+    setSuccess('');
+    const BATCH_SIZE = 50;
+    const totalBatches = Math.ceil(rowsToSave.length / BATCH_SIZE);
+
+    try {
+      for (let i = 0; i < totalBatches; i++) {
+        setImportProgress(`Menyimpan batch ${i + 1} dari ${totalBatches}...`);
+        const chunk = rowsToSave.slice(i * BATCH_SIZE, (i + 1) * BATCH_SIZE);
+        await Promise.all(
+          chunk.map(row => createItem(NODE_KLASIFIKASI, { label: row.label, code: row.code }))
+        );
+      }
+
+      await logActivity(user.name, `Import masif ${rowsToSave.length} klasifikasi surat`);
+      setSuccess(`Berhasil mengimpor ${rowsToSave.length} klasifikasi surat!`);
+      setBulkText('');
+      setPreviewRows([]);
+      setShowBulkModal(false);
+      await fetchData();
+    } catch (err) {
+      console.error(err);
+      setError('Terjadi kesalahan saat menyimpan sebagian data. Silakan cek kembali.');
+    } finally {
+      setImporting(false);
+      setImportProgress('');
+    }
+  };
+
+  const validCount = previewRows.filter(r => r.status === 'valid').length;
+  const dupCount = previewRows.filter(r => r.status === 'duplicate').length;
+  const errCount = previewRows.filter(r => r.status === 'error').length;
   
   const IconTrash = () => (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -173,7 +367,131 @@ export default function Pengaturan() {
 
         {/* KLASIFIKASI SURAT */}
         <div className="card" style={{ padding: '2rem' }}>
-          <h3 style={{ borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: '1rem', marginBottom: '1.5rem' }}>Daftar Klasifikasi Surat</h3>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: '1rem', marginBottom: '1.5rem' }}>
+            <h3 style={{ margin: 0 }}>Daftar Klasifikasi Surat</h3>
+            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={handleExportKlasifikasiExcel}
+                className="btn-outline"
+                style={{ padding: '0.4rem 0.75rem', fontSize: '0.8rem', borderRadius: '8px' }}
+              >
+                Export Excel
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowBulkModal(!showBulkModal)}
+                className="btn-primary"
+                style={{ padding: '0.4rem 0.75rem', fontSize: '0.8rem', borderRadius: '8px' }}
+              >
+                {showBulkModal ? 'Tutup Import Masif' : 'Import Masif'}
+              </button>
+            </div>
+          </div>
+
+          {showBulkModal && (
+            <div style={{
+              background: 'rgba(255,255,255,0.03)',
+              border: '1px solid var(--border-color)',
+              borderRadius: '12px',
+              padding: '1.25rem',
+              marginBottom: '1.5rem'
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem' }}>
+                <strong style={{ fontSize: '0.95rem', color: 'var(--primary)' }}>Import Masif & Validasi Data</strong>
+                <button
+                  type="button"
+                  onClick={handleDownloadTemplateCSV}
+                  style={{ background: 'transparent', border: '1px solid var(--border-color)', color: 'var(--text-main)', padding: '0.3rem 0.65rem', borderRadius: '6px', fontSize: '0.75rem', cursor: 'pointer' }}
+                >
+                  Unduh Template CSV
+                </button>
+              </div>
+
+              <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center', marginBottom: '0.75rem' }}>
+                <input
+                  type="file"
+                  accept=".csv,.txt,.xlsx,.xls"
+                  onChange={handleFileUpload}
+                  style={{ fontSize: '0.8rem' }}
+                />
+                <select
+                  value={duplicateMode}
+                  onChange={(e) => setDuplicateMode(e.target.value)}
+                  style={{ padding: '0.35rem 0.6rem', borderRadius: '6px', fontSize: '0.8rem', background: 'rgba(0,0,0,0.25)', color: 'var(--text-main)', border: '1px solid var(--border-color)' }}
+                >
+                  <option value="skip">Duplikat: Lewati</option>
+                  <option value="overwrite">Duplikat: Tetap Simpan</option>
+                </select>
+              </div>
+
+              <textarea
+                rows={4}
+                placeholder="Atau copy-paste langsung dari Excel (kolom Label dan Kode dipisah Tab/Koma)..."
+                value={bulkText}
+                onChange={(e) => parseAndValidateBulk(e.target.value)}
+                style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', background: 'rgba(0,0,0,0.2)', border: '1px solid var(--border-color)', color: 'var(--text-main)', fontSize: '0.82rem', marginBottom: '0.75rem' }}
+              />
+
+              {previewRows.length > 0 && (
+                <>
+                  <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', marginBottom: '0.75rem', fontSize: '0.78rem' }}>
+                    <span style={{ padding: '0.2rem 0.6rem', borderRadius: '6px', background: 'rgba(255,255,255,0.08)' }}>Total: <strong>{previewRows.length}</strong></span>
+                    <span style={{ padding: '0.2rem 0.6rem', borderRadius: '6px', background: 'rgba(109, 213, 140, 0.15)', color: '#6DD58C' }}>Valid: <strong>{validCount}</strong></span>
+                    <span style={{ padding: '0.2rem 0.6rem', borderRadius: '6px', background: 'rgba(255, 193, 7, 0.15)', color: '#ffc107' }}>Duplikat: <strong>{dupCount}</strong></span>
+                    <span style={{ padding: '0.2rem 0.6rem', borderRadius: '6px', background: 'rgba(242, 139, 130, 0.15)', color: '#F28B82' }}>Error: <strong>{errCount}</strong></span>
+                  </div>
+
+                  <div style={{ maxHeight: '220px', overflowY: 'auto', border: '1px solid var(--border-color)', borderRadius: '8px', marginBottom: '0.75rem' }}>
+                    <table style={{ width: '100%', fontSize: '0.8rem', borderCollapse: 'collapse' }}>
+                      <thead>
+                        <tr style={{ background: 'rgba(255,255,255,0.04)' }}>
+                          <th style={{ padding: '0.5rem', textAlign: 'left' }}>Baris</th>
+                          <th style={{ padding: '0.5rem', textAlign: 'left' }}>Label</th>
+                          <th style={{ padding: '0.5rem', textAlign: 'left' }}>Kode</th>
+                          <th style={{ padding: '0.5rem', textAlign: 'left' }}>Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {previewRows.map((r, i) => (
+                          <tr key={i} style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+                            <td style={{ padding: '0.45rem 0.5rem' }}>{r.rowNum}</td>
+                            <td style={{ padding: '0.45rem 0.5rem' }}>{r.label || <em style={{ color: '#F28B82' }}>(kosong)</em>}</td>
+                            <td style={{ padding: '0.45rem 0.5rem' }}>{r.code || <em style={{ color: '#F28B82' }}>(kosong)</em>}</td>
+                            <td style={{ padding: '0.45rem 0.5rem' }}>
+                              <span style={{
+                                padding: '0.15rem 0.5rem',
+                                borderRadius: '6px',
+                                fontSize: '0.72rem',
+                                fontWeight: '600',
+                                background: r.status === 'valid' ? 'rgba(109, 213, 140, 0.15)' : r.status === 'duplicate' ? 'rgba(255, 193, 7, 0.15)' : 'rgba(242, 139, 130, 0.15)',
+                                color: r.status === 'valid' ? '#6DD58C' : r.status === 'duplicate' ? '#ffc107' : '#F28B82'
+                              }}>
+                                {r.reason}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '0.8rem', color: 'var(--primary)' }}>{importProgress}</span>
+                    <button
+                      type="button"
+                      disabled={importing || (validCount === 0 && !(duplicateMode === 'overwrite' && dupCount > 0))}
+                      onClick={handleBulkSave}
+                      className="btn-primary"
+                      style={{ padding: '0.5rem 1rem', fontSize: '0.85rem', borderRadius: '8px' }}
+                    >
+                      {importing ? 'Menyimpan...' : `Simpan ${duplicateMode === 'overwrite' ? validCount + dupCount : validCount} Data Valid`}
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
           
           <form onSubmit={handleAddKlasifikasi} className="stack-on-mobile" style={{ display: 'grid', gridTemplateColumns: '1fr 80px 100px', gap: '0.5rem', marginBottom: '1.5rem' }}>
             <input 

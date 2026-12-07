@@ -81,7 +81,7 @@ export default function Home() {
   const [jenisOptions, setJenisOptions] = useState([{ label: 'Semua Jenis', value: '' }]);
   const [showFilters, setShowFilters] = useState(false);
   const [jenisMap, setJenisMap] = useState({});
-  const [heroTitle, setHeroTitle] = useState(HERO_TITLES[0]);
+  const [heroTitle, setHeroTitle] = useState(null);
   const [greeting, setGreeting] = useState('Selamat Datang');
   const searchInputRef = useRef(null);
   const tableRef = useRef(null);
@@ -341,7 +341,9 @@ export default function Home() {
       {/* HERO SECTION */}
       <section className="hero-section">
         <div className="hero-badge">🚀 Sistem Penomoran Digital Otomatis</div>
-        <h1 className="hero-title">{heroTitle[0]}<br/>{heroTitle[1]}</h1>
+        <h1 className="hero-title" style={{ minHeight: '2.2em' }}>
+          {heroTitle ? <>{heroTitle[0]}<br/>{heroTitle[1]}</> : null}
+        </h1>
         <p className="hero-description">
           Selamat datang di Sistem Penomoran Digital Otomatis Dinas Perindustrian, Tenaga Kerja, Koperasi dan Usaha Mikro Kecil Menengah Kabupaten Hulu Sungai Tengah. Platform ini dirancang untuk mengoptimalkan manajemen korespondensi organisasi melalui standardisasi Penomoran Surat Keluar secara otomatis dan pelacakan nomor dokumen berbasis digital.
         </p>

@@ -9,6 +9,7 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
    const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [mounted, setMounted] = useState(false);
   
   const { user, login } = useAuth();
@@ -34,7 +35,23 @@ export default function Login() {
       await login(email, password);
     } catch (err) {
       console.error(err);
-      setErrorMsg('Kredensial tidak valid. Silakan coba lagi.');
+      const code = err?.code || '';
+      const msg = err?.message || '';
+      if (msg === 'Username tidak ditemukan.' || code === 'auth/user-not-found') {
+        setErrorMsg('Username atau email salah / tidak ditemukan.');
+      } else if (code === 'auth/wrong-password') {
+        setErrorMsg('Password salah. Silakan periksa kembali password Anda.');
+      } else if (code === 'auth/invalid-credential') {
+        setErrorMsg(
+          !email.includes('@')
+            ? 'Password salah. Silakan periksa kembali password Anda.'
+            : 'Email atau password salah. Silakan periksa kembali.'
+        );
+      } else if (code === 'auth/too-many-requests') {
+        setErrorMsg('Terlalu banyak percobaan login. Silakan coba beberapa saat lagi.');
+      } else {
+        setErrorMsg(msg || 'Kredensial tidak valid. Silakan coba lagi.');
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -57,13 +74,63 @@ export default function Login() {
         </div>
 
         {errorMsg && (
-          <div className="login-alert">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <circle cx="12" cy="12" r="10"></circle>
-              <line x1="12" y1="8" x2="12" y2="12"></line>
-              <line x1="12" y1="16" x2="12.01" y2="16"></line>
-            </svg>
-            {errorMsg}
+          <div
+            className="login-alert"
+            role="alert"
+            style={{
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: '0.75rem',
+              padding: '0.85rem 1rem',
+              marginBottom: '1.25rem',
+              borderRadius: '12px',
+              background: 'rgba(242, 139, 130, 0.12)',
+              border: '1px solid rgba(242, 139, 130, 0.35)',
+              borderLeft: '4px solid #F28B82',
+              color: '#FAD2CF',
+              boxShadow: '0 8px 24px rgba(0, 0, 0, 0.3)',
+              animation: 'alertSlideIn 0.25s ease-out'
+            }}
+          >
+            <div style={{
+              width: '28px',
+              height: '28px',
+              borderRadius: '8px',
+              background: 'rgba(242, 139, 130, 0.2)',
+              color: '#F28B82',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+              marginTop: '1px'
+            }}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="8" x2="12" y2="12"></line>
+                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+              </svg>
+            </div>
+            <div style={{ flex: 1, fontSize: '0.85rem', lineHeight: '1.4' }}>
+              <div style={{ fontWeight: '700', color: '#F28B82', marginBottom: '0.15rem' }}>Login Gagal</div>
+              <div>{errorMsg}</div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setErrorMsg('')}
+              aria-label="Tutup pesan error"
+              style={{
+                background: 'transparent',
+                border: 'none',
+                color: '#F28B82',
+                cursor: 'pointer',
+                padding: '0.15rem',
+                lineHeight: 1,
+                fontSize: '1.1rem',
+                opacity: 0.8
+              }}
+            >
+              &times;
+            </button>
           </div>
         )}
 
@@ -83,15 +150,48 @@ export default function Login() {
           
           <div className="form-group">
             <label>Kata Sandi</label>
-            <input 
-              type="password" 
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              required
-              autoComplete="current-password"
-              suppressHydrationWarning
-            />
+            <div style={{ position: 'relative' }}>
+              <input 
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                required
+                autoComplete="current-password"
+                suppressHydrationWarning
+                style={{ paddingRight: '2.75rem' }}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                style={{
+                  position: 'absolute',
+                  right: '0.75rem',
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  color: 'var(--text-muted)',
+                  padding: '0.25rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                }}
+              >
+                {showPassword ? (
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                    <line x1="1" y1="1" x2="23" y2="23"></line>
+                  </svg>
+                ) : (
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                    <circle cx="12" cy="12" r="3"></circle>
+                  </svg>
+                )}
+              </button>
+            </div>
           </div>
 
           <button type="submit" className="login-btn btn-primary" disabled={isSubmitting}>
@@ -108,7 +208,7 @@ export default function Login() {
         </form>
 
         <div className="login-footer">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', marginBottom: '1rem', color: '#444' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', marginBottom: '1rem', color: 'var(--text-muted)' }}>
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
               <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
@@ -123,6 +223,10 @@ export default function Login() {
         @keyframes spin {
           from { transform: rotate(0deg); }
           to { transform: rotate(360deg); }
+        }
+        @keyframes alertSlideIn {
+          from { opacity: 0; transform: translateY(-6px); }
+          to { opacity: 1; transform: translateY(0); }
         }
       `}</style>
     </div>
