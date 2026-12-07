@@ -4,6 +4,7 @@ import { getList, createItem, NODE_SURAT, NODE_JENIS, NODE_KLASIFIKASI } from '@
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { logActivity } from '@/lib/audit';
+import TujuanMultiInput from '@/components/TujuanMultiInput';
 
 export default function SuratBaru() {
   const router = useRouter();
@@ -11,13 +12,15 @@ export default function SuratBaru() {
 
   const [jenisOptions, setJenisOptions] = useState([]);
   const [klasifikasiOptions, setKlasifikasiOptions] = useState([]);
+  const [tujuanSuggestions, setTujuanSuggestions] = useState([]);
 
   useEffect(() => {
     const fetchConfig = async () => {
       try {
-        const [resJenis, resKlas] = await Promise.all([
+        const [resJenis, resKlas, resSurat] = await Promise.all([
           getList(NODE_JENIS),
-          getList(NODE_KLASIFIKASI)
+          getList(NODE_KLASIFIKASI),
+          getList(NODE_SURAT).catch(() => [])
         ]);
         
         if (resJenis.length > 0) {
@@ -25,6 +28,17 @@ export default function SuratBaru() {
         }
         if (resKlas.length > 0) {
           setKlasifikasiOptions(resKlas.map(d => ({ label: `${d.label} (${d.code})`, value: d.code })));
+        }
+        if (resSurat.length > 0) {
+          const uniqueTujuan = Array.from(
+            new Set(
+              resSurat
+                .flatMap((d) => (d.tujuanSurat || '').split(','))
+                .map((s) => s.trim())
+                .filter(Boolean)
+            )
+          ).sort((a, b) => a.localeCompare(b));
+          setTujuanSuggestions(uniqueTujuan);
         }
       } catch (err) {
         console.log("Using default configuration");
@@ -404,14 +418,11 @@ export default function SuratBaru() {
 
             <div className="form-group">
               <label>Tujuan Surat *</label>
-              <input 
-                type="text" 
-                name="tujuanSurat" 
-                value={formData.tujuanSurat} 
-                onChange={handleChange} 
-                placeholder="Masukkan tujuan surat"
+              <TujuanMultiInput
+                value={formData.tujuanSurat}
+                onChange={(val) => setFormData({ ...formData, tujuanSurat: val })}
+                suggestions={tujuanSuggestions}
                 required
-                suppressHydrationWarning
               />
             </div>
           </div>

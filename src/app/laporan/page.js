@@ -5,6 +5,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useRouter } from 'next/navigation';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip as RechartsTooltip } from 'recharts';
 
 const BULAN = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -531,6 +532,36 @@ export default function LaporanPage() {
 
   const maxVal = Math.max(...dataLaporan.map(d => d.total), 1);
 
+  const klasifikasiMap = {};
+  klasifikasiList.forEach(k => { klasifikasiMap[k.code] = k.label; });
+
+  const klasCounts = {};
+  const tujuanCounts = {};
+  allDocsForReport.forEach(doc => {
+    if (doc.klasifikasiSurat) {
+      klasCounts[doc.klasifikasiSurat] = (klasCounts[doc.klasifikasiSurat] || 0) + 1;
+    }
+    if (doc.tujuanSurat) {
+      doc.tujuanSurat
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean)
+        .forEach(t => {
+          tujuanCounts[t] = (tujuanCounts[t] || 0) + 1;
+        });
+    }
+  });
+
+  const klasifikasiPieData = Object.keys(klasCounts)
+    .map(k => ({ name: k, value: klasCounts[k] }))
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 5);
+
+  const tujuanChartData = Object.keys(tujuanCounts)
+    .map(k => ({ name: k, value: tujuanCounts[k] }))
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 5);
+
   return (
     <div className="card" style={{ maxWidth: '1200px', margin: '0 auto' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem', marginBottom: '2rem' }}>
@@ -558,6 +589,107 @@ export default function LaporanPage() {
           </select>
         </div>
       </div>
+
+      {/* Grafik Daftar Klasifikasi Surat & Tujuan Terbanyak */}
+      {!loading && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.5rem', marginBottom: '2rem' }}>
+          <div style={{ background: 'rgba(255,255,255,0.02)', padding: '1.5rem', borderRadius: '16px', border: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+              <h4 style={{ margin: 0 }}>Daftar Klasifikasi Surat</h4>
+              <span className="badge" style={{ background: 'rgba(168, 199, 250, 0.1)', color: 'var(--primary)', fontWeight: 'bold' }}>Top 5</span>
+            </div>
+            <div style={{ flex: 1, width: '100%', minHeight: '260px', display: 'flex', flexDirection: 'column' }}>
+              {klasifikasiPieData.length > 0 ? (
+                <>
+                  <div style={{ height: '190px', width: '100%' }}>
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie
+                          data={klasifikasiPieData}
+                          cx="50%"
+                          cy="50%"
+                          innerRadius={55}
+                          outerRadius={85}
+                          paddingAngle={4}
+                          dataKey="value"
+                          stroke="none"
+                        >
+                          {klasifikasiPieData.map((entry, index) => (
+                            <Cell key={`klas-cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
+                          ))}
+                        </Pie>
+                        <RechartsTooltip
+                          formatter={(value, name) => [value, klasifikasiMap[name] || `Klasifikasi (${name})`]}
+                          contentStyle={{ backgroundColor: 'rgba(30, 31, 32, 0.95)', border: '1px solid #444746', borderRadius: '8px', color: '#fff', backdropFilter: 'blur(10px)' }}
+                          itemStyle={{ color: '#E3E3E3' }}
+                        />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.6rem', marginTop: 'auto', paddingTop: '1rem', borderTop: '1px solid rgba(255,255,255,0.05)' }}>
+                    {klasifikasiPieData.map((entry, index) => {
+                      const percentage = ((entry.value / (totalSurat || 1)) * 100).toFixed(0);
+                      return (
+                        <div key={entry.name} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.45rem 0.65rem', background: 'rgba(255,255,255,0.02)', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.03)', minWidth: 0 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0, flex: 1 }}>
+                            <div style={{ width: '8px', height: '8px', backgroundColor: CHART_COLORS[index % CHART_COLORS.length], borderRadius: '50%', flexShrink: 0 }}></div>
+                            <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                              <span style={{ fontSize: '0.75rem', color: '#fff', fontWeight: '600', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                {klasifikasiMap[entry.name] || entry.name}
+                              </span>
+                              <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', fontWeight: '500' }}>
+                                {entry.name} • {percentage}%
+                              </span>
+                            </div>
+                          </div>
+                          <div style={{ fontSize: '0.85rem', fontWeight: '700', color: 'var(--primary)', marginLeft: '0.4rem' }}>
+                            {entry.value}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              ) : (
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'var(--text-muted)' }}>Belum ada data klasifikasi</div>
+              )}
+            </div>
+          </div>
+
+          <div style={{ background: 'rgba(255,255,255,0.02)', padding: '1.5rem', borderRadius: '16px', border: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+              <h4 style={{ margin: 0 }}>Tujuan Surat Terbanyak</h4>
+              <span className="badge" style={{ background: 'rgba(168, 199, 250, 0.1)', color: 'var(--primary)', fontWeight: 'bold' }}>Top 5</span>
+            </div>
+            <div style={{ flex: 1, width: '100%', minHeight: '260px', display: 'flex', flexDirection: 'column' }}>
+              {tujuanChartData.length > 0 ? (
+                <div style={{ height: '260px', width: '100%' }}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={tujuanChartData} margin={{ top: 10, right: 16, left: -10, bottom: 20 }}>
+                      <XAxis
+                        dataKey="name"
+                        stroke="#ccc"
+                        fontSize={11}
+                        interval={0}
+                        tickFormatter={(v) => (v.length > 14 ? `${v.slice(0, 14)}...` : v)}
+                      />
+                      <YAxis allowDecimals={false} stroke="#888" fontSize={12} />
+                      <RechartsTooltip
+                        formatter={(value) => [`${value} surat`, 'Jumlah']}
+                        contentStyle={{ backgroundColor: 'rgba(30, 31, 32, 0.95)', border: '1px solid #444746', borderRadius: '8px', color: '#fff', backdropFilter: 'blur(10px)' }}
+                        itemStyle={{ color: '#E3E3E3' }}
+                      />
+                      <Bar dataKey="value" fill="#A8C7FA" radius={[6, 6, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              ) : (
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'var(--text-muted)' }}>Belum ada data tujuan surat</div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {loading ? (
         <div style={{ padding: '4rem', textAlign: 'center' }}>
