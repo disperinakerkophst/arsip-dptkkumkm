@@ -587,7 +587,7 @@ export default function Home() {
       </div>
 
       {/* SEARCH & FILTERS BAR */}
-      <div className="filter-card">
+      <div className="filter-card" style={{ padding: '1rem 1.25rem', marginBottom: '1.25rem' }}>
         <div className="filter-mobile-header" onClick={() => setShowFilters(!showFilters)}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
@@ -602,7 +602,7 @@ export default function Home() {
         </div>
 
         <div className={`filter-expandable ${showFilters ? 'show' : ''}`}>
-          <div className="filter-grid">
+          <div className="filter-grid" style={{ gap: '0.75rem', alignItems: 'end' }}>
             <div className="filter-group">
               <label>Pencarian</label>
               <input 
@@ -625,38 +625,46 @@ export default function Home() {
 
             <div className="filter-group">
               <label>Dari Tanggal</label>
-              <input className="filter-input" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} suppressHydrationWarning />
+              <input className="filter-input" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} onClick={(e) => e.currentTarget.showPicker?.()} style={{ minWidth: '145px', width: '100%', cursor: 'pointer' }} suppressHydrationWarning />
             </div>
 
             <div className="filter-group">
               <label>Sampai Tanggal</label>
-              <input className="filter-input" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} suppressHydrationWarning />
+              <input className="filter-input" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} onClick={(e) => e.currentTarget.showPicker?.()} style={{ minWidth: '145px', width: '100%', cursor: 'pointer' }} suppressHydrationWarning />
+            </div>
+
+            <div className="filter-group">
+              <label>Triwulan</label>
+              <select
+                className="filter-select"
+                value={(() => {
+                  const year = new Date().getFullYear();
+                  if (startDate === `${year}-01-01` && endDate === `${year}-03-31`) return '1';
+                  if (startDate === `${year}-04-01` && endDate === `${year}-06-30`) return '2';
+                  if (startDate === `${year}-07-01` && endDate === `${year}-09-30`) return '3';
+                  if (startDate === `${year}-10-01` && endDate === `${year}-12-31`) return '4';
+                  return '';
+                })()}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (!val) {
+                    setStartDate('');
+                    setEndDate('');
+                  } else {
+                    handleQuarter(val);
+                  }
+                }}
+              >
+                <option value="">Semua Triwulan</option>
+                <option value="1">Triwulan 1 (Jan - Mar)</option>
+                <option value="2">Triwulan 2 (Apr - Jun)</option>
+                <option value="3">Triwulan 3 (Jul - Sep)</option>
+                <option value="4">Triwulan 4 (Okt - Des)</option>
+              </select>
             </div>
           </div>
 
-          <div className="quick-filter-bar">
-            <span className="quick-filter-label">Triwulan:</span>
-            {['1', '2', '3', '4'].map(q => {
-              const year = new Date().getFullYear();
-              let qStart, qEnd;
-              if (q === '1') { qStart = `${year}-01-01`; qEnd = `${year}-03-31`; }
-              else if (q === '2') { qStart = `${year}-04-01`; qEnd = `${year}-06-30`; }
-              else if (q === '3') { qStart = `${year}-07-01`; qEnd = `${year}-09-30`; }
-              else if (q === '4') { qStart = `${year}-10-01`; qEnd = `${year}-12-31`; }
-              
-              const isActive = startDate === qStart && endDate === qEnd;
-              
-              return (
-                <button 
-                  key={q} 
-                  className={`badge-filter ${isActive ? 'active' : ''}`}
-                  onClick={() => handleQuarter(q)}
-                >
-                  TW {q}
-                </button>
-              );
-            })}
-            
+          <div className="quick-filter-bar" style={{ marginTop: '0.75rem', paddingTop: '0.75rem', justifyContent: 'flex-end' }}>
             <button 
               className="btn-reset-filter"
               onClick={() => { 
