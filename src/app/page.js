@@ -71,7 +71,7 @@ export default function Home() {
   const [endDate, setEndDate] = useState('');
 
   // Sorting State
-  const [sortBy, setSortBy] = useState('tanggalSurat'); // default sort by latest
+  const [sortBy, setSortBy] = useState('noUrut'); // default sort by largest nomor surat
   const [sortOrder, setSortOrder] = useState('desc');
   
   // Dashboard State
@@ -221,8 +221,10 @@ export default function Home() {
         let cmp = 0;
         if (sortBy === 'tanggalSurat') {
           cmp = (new Date(valA || 0).getTime()) - (new Date(valB || 0).getTime());
+        } else if (sortBy === 'noUrut') {
+          cmp = parseInt(valA || 0, 10) - parseInt(valB || 0, 10);
         } else {
-          cmp = String(valA).localeCompare(String(valB));
+          cmp = String(valA).localeCompare(String(valB), undefined, { numeric: true });
         }
         return sortOrder === 'desc' ? -cmp : cmp;
       });

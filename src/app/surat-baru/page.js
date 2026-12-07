@@ -49,15 +49,20 @@ export default function SuratBaru() {
   const [showModal, setShowModal] = useState(false);
   const [copySuccess, setCopySuccess] = useState(false);
 
-  // Set initial date to today on mount
+  // Set initial date to today on mount & load last used jenis/klasifikasi
   useEffect(() => {
-    if (user) {
-      setFormData(prev => ({ 
-        ...prev, 
+    const savedJenis = typeof window !== 'undefined' ? localStorage.getItem('spdo_last_jenis_surat') : null;
+    const savedKlasifikasi = typeof window !== 'undefined' ? localStorage.getItem('spdo_last_klasifikasi_surat') : null;
+
+    setFormData(prev => ({
+      ...prev,
+      ...(savedJenis ? { jenisSurat: savedJenis } : {}),
+      ...(savedKlasifikasi ? { klasifikasiSurat: savedKlasifikasi } : {}),
+      ...(user ? {
         tanggalSurat: new Date().toISOString().split('T')[0],
         pembuatSurat: user.name || ''
-      }));
-    }
+      } : {})
+    }));
   }, [user]);
 
   // Auth Protection Redirect
@@ -135,12 +140,116 @@ export default function SuratBaru() {
   }, [formData.noUrut, formData.tanggalSurat]);
 
   const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+    const { name, value } = e.target;
+    if (name === 'jenisSurat' && typeof window !== 'undefined') {
+      localStorage.setItem('spdo_last_jenis_surat', value);
+    }
+    if (name === 'klasifikasiSurat' && typeof window !== 'undefined') {
+      localStorage.setItem('spdo_last_klasifikasi_surat', value);
+    }
+    setFormData({ ...formData, [name]: value });
+  };
+
+  const SearchableSelect = ({ name, value, options, placeholder }) => {
+    const [open, setOpen] = useState(false);
+    const selectedOpt = options.find(o => o.value === value);
+    const [query, setQuery] = useState('');
+
+    const filtered = options
+      .filter(o => {
+        if (!query.trim()) return true;
+        const terms = query.toLowerCase().split(/\s+/);
+        const target = `${o.label} ${o.value}`.toLowerCase();
+        return terms.every(t => target.includes(t));
+      })
+      .sort((a, b) => {
+        if (!query.trim()) return 0;
+        const q = query.toLowerCase();
+        const aStarts = a.label.toLowerCase().startsWith(q) || a.value.toLowerCase().startsWith(q);
+        const bStarts = b.label.toLowerCase().startsWith(q) || b.value.toLowerCase().startsWith(q);
+        if (aStarts && !bStarts) return -1;
+        if (!aStarts && bStarts) return 1;
+        return 0;
+      });
+
+    const handleSelect = (opt) => {
+      handleChange({ target: { name, value: opt.value } });
+      setQuery('');
+      setOpen(false);
+    };
+
+    return (
+      <div style={{ position: 'relative' }}>
+        <input
+          type="text"
+          value={open ? query : (selectedOpt?.label || value || '')}
+          placeholder={selectedOpt?.label || placeholder}
+          onFocus={() => {
+            setQuery('');
+            setOpen(true);
+          }}
+          onBlur={() => {
+            setTimeout(() => setOpen(false), 150);
+          }}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            if (!open) setOpen(true);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && open && filtered.length > 0) {
+              e.preventDefault();
+              handleSelect(filtered[0]);
+            }
+          }}
+          autoComplete="off"
+        />
+        {open && (
+          <div style={{
+            position: 'absolute',
+            top: 'calc(100% + 4px)',
+            left: 0,
+            right: 0,
+            maxHeight: '220px',
+            overflowY: 'auto',
+            background: 'var(--surface, #1e1f20)',
+            border: '1px solid var(--border-color)',
+            borderRadius: '10px',
+            boxShadow: '0 12px 28px rgba(0, 0, 0, 0.45)',
+            zIndex: 50
+          }}>
+            {filtered.length > 0 ? filtered.map(opt => (
+              <div
+                key={opt.value}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  handleSelect(opt);
+                }}
+                style={{
+                  padding: '0.6rem 0.85rem',
+                  cursor: 'pointer',
+                  fontSize: '0.88rem',
+                  background: opt.value === value ? 'rgba(168, 199, 250, 0.14)' : 'transparent',
+                  color: opt.value === value ? 'var(--primary)' : 'var(--text-main)',
+                  fontWeight: opt.value === value ? '700' : '400',
+                  borderBottom: '1px solid rgba(255,255,255,0.04)'
+                }}
+              >
+                {opt.label}
+              </div>
+            )) : (
+              <div style={{ padding: '0.65rem 0.85rem', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+                Tidak ada hasil yang cocok
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    );
   };
 
   const inputYear = formData.tanggalSurat ? new Date(formData.tanggalSurat).getFullYear().toString() : '....';
   const displayNoUrut = formData.noUrut || '...';
-  const fullNomorSurat = `${formData.klasifikasiSurat}/${displayNoUrut}/${formData.jenisSurat}/DPTKKUMKM/${inputYear}`;
+  const fullNomorSurat = `${formData.klasifikasiSurat}/${displayNoUrut}/DPTKKUMKM/${inputYear}`;
 
   if (authLoading || !user) {
     return <div style={{ padding: '3rem', textAlign: 'center' }}>Memverifikasi otorisasi Admin...</div>;
@@ -262,15 +371,21 @@ export default function SuratBaru() {
           <div className="form-row-grid">
             <div className="form-group">
               <label>Jenis Surat</label>
-              <select name="jenisSurat" value={formData.jenisSurat} onChange={handleChange}>
-                {jenisOptions.map(j => <option key={j.value} value={j.value}>{j.label}</option>)}
-              </select>
+              <SearchableSelect
+                name="jenisSurat"
+                value={formData.jenisSurat}
+                options={jenisOptions}
+                placeholder="Ketik atau cari jenis surat..."
+              />
             </div>
             <div className="form-group">
               <label>Klasifikasi Surat</label>
-              <select name="klasifikasiSurat" value={formData.klasifikasiSurat} onChange={handleChange}>
-                {klasifikasiOptions.map(k => <option key={k.value} value={k.value}>{k.label}</option>)}
-              </select>
+              <SearchableSelect
+                name="klasifikasiSurat"
+                value={formData.klasifikasiSurat}
+                options={klasifikasiOptions}
+                placeholder="Ketik atau cari klasifikasi surat..."
+              />
             </div>
           </div>
 
@@ -327,13 +442,13 @@ export default function SuratBaru() {
                 <polyline points="20 6 9 17 4 12"></polyline>
               </svg>
             </div>
-            <h3 className="modal-title">Nomor Surat Berhasil Diterbitkan!</h3>
+            <h3 className="modal-title" style={{ color: 'var(--text-main)' }}>Nomor Surat Berhasil Diterbitkan!</h3>
             <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
               Nomor surat Anda telah berhasil di-input ke sistem.
             </p>
             
             <div className="modal-number-box">
-              <span style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', marginBottom: '0.5rem', display: 'block' }}>Nomor Surat Resmi:</span>
+              <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '0.5rem', display: 'block' }}>Nomor Surat Resmi:</span>
               <span className="modal-number">{fullNomorSurat}</span>
             </div>
 
