@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { logActivity } from '@/lib/audit';
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip } from 'recharts';
+import { PieChart, Pie, Cell, Sector, ResponsiveContainer, Tooltip as RechartsTooltip } from 'recharts';
 
 // Elegant SVG Icons
 const IconEye = () => (
@@ -79,6 +79,7 @@ export default function Home() {
   const [dashboardStats, setDashboardStats] = useState({ tahunIni: 0, bulanIni: 0, hariIni: 0, lastNumber: '-', loading: true });
   const [activities, setActivities] = useState([]);
   const [pieData, setPieData] = useState([]);
+  const [activePieIndex, setActivePieIndex] = useState(null);
   const [jenisOptions, setJenisOptions] = useState([{ label: 'Semua Jenis', value: '' }]);
   const [showFilters, setShowFilters] = useState(false);
   const [jenisMap, setJenisMap] = useState({});
@@ -355,7 +356,8 @@ export default function Home() {
           {heroTitle ? <>{heroTitle[0]}<br/>{heroTitle[1]}</> : null}
         </h1>
         <p className="hero-description">
-          Selamat datang di Sistem Penomoran Digital Otomatis Dinas Perindustrian, Tenaga Kerja, Koperasi dan Usaha Mikro Kecil Menengah Kabupaten Hulu Sungai Tengah. Platform ini dirancang untuk mengoptimalkan manajemen korespondensi organisasi melalui standardisasi Penomoran Surat Keluar secara otomatis dan pelacakan nomor dokumen berbasis digital.
+          Selamat datang di Sistem Penomoran Digital Otomatis Dinas Perindustrian, Tenaga Kerja, Koperasi dan Usaha Mikro Kecil Menengah Kabupaten Hulu Sungai Tengah.
+          <span className="hide-mobile"> Platform ini dirancang untuk mengoptimalkan manajemen korespondensi organisasi melalui standardisasi Penomoran Surat Keluar secara otomatis dan pelacakan nomor dokumen berbasis digital.</span>
         </p>
         
         <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', flexWrap: 'wrap' }}>
@@ -433,7 +435,53 @@ export default function Home() {
       {user && (
         <div className="welcome-card card">
           <div style={{ flex: 1, minWidth: '300px' }}>
-            <h3 style={{ margin: 0, fontSize: '1.5rem' }}>{greeting}, <span className="username-reveal" style={{ color: 'var(--primary)' }}>{user.name}!</span></h3>
+            <h3 style={{ margin: 0, fontSize: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: '34px',
+                  height: '34px',
+                  borderRadius: '10px',
+                  background: 'rgba(26, 115, 232, 0.12)',
+                  color: 'var(--primary)',
+                  border: '1px solid var(--border-color)',
+                  flexShrink: 0,
+                }}
+              >
+                {(() => {
+                  const h = new Date().getHours();
+                  if (h < 10) {
+                    return (
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M12 2v4" /><path d="m4.93 10.93 1.41 1.41" /><path d="M2 18h2" /><path d="M20 18h2" /><path d="m19.07 10.93-1.41 1.41" /><path d="M22 22H2" /><path d="m8 6 4-4 4 4" /><path d="M16 18a4 4 0 0 0-8 0" />
+                      </svg>
+                    );
+                  }
+                  if (h < 15) {
+                    return (
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <circle cx="12" cy="12" r="4" /><path d="M12 2v2" /><path d="M12 20v2" /><path d="m4.93 4.93 1.41 1.41" /><path d="m17.66 17.66 1.41 1.41" /><path d="M2 12h2" /><path d="M20 12h2" /><path d="m6.34 17.66-1.41 1.41" /><path d="m19.07 4.93-1.41 1.41" />
+                      </svg>
+                    );
+                  }
+                  if (h < 18) {
+                    return (
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M12 10V2" /><path d="m4.93 10.93 1.41 1.41" /><path d="M2 18h2" /><path d="M20 18h2" /><path d="m19.07 10.93-1.41 1.41" /><path d="M22 22H2" /><path d="m16 6-4 4-4-4" /><path d="M16 18a4 4 0 0 0-8 0" />
+                      </svg>
+                    );
+                  }
+                  return (
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+                    </svg>
+                  );
+                })()}
+              </span>
+              <span>Halo! {greeting}, <span className="username-reveal" style={{ color: 'var(--primary)' }}>{user.name}!</span></span>
+            </h3>
             <p style={{ color: 'var(--text-muted)', marginTop: '0.5rem' }}>
               Pantau aktivitas surat menyurat harian Anda di sini.
             </p>
@@ -453,18 +501,48 @@ export default function Home() {
         
         {/* KOLOM KIRI: 3 Stat Cards + Pie Chart */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(100px, 1fr))', gap: '1.5rem' }}>
-            <div className="dashboard-card" style={{ padding: '1rem' }}>
-              <div className="stats-label" style={{ fontSize: '0.75rem' }}>Total (Tahun Ini)</div>
-              <div className="stats-value" style={{ fontSize: '1.5rem' }}>{dashboardStats.tahunIni}</div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '1rem' }}>
+            <div
+              className="dashboard-card"
+              style={{
+                padding: '1.15rem 1.25rem',
+                background: 'linear-gradient(135deg, rgba(26, 115, 232, 0.1) 0%, var(--surface) 75%)',
+                border: '1px solid var(--border-color)',
+                borderTop: '3px solid #1a73e8',
+                borderRadius: '14px',
+                boxShadow: '0 4px 14px rgba(26, 115, 232, 0.08)',
+              }}
+            >
+              <div className="stats-label" style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '600' }}>Total (Tahun Ini)</div>
+              <div className="stats-value" style={{ fontSize: '1.75rem', color: '#1a73e8', fontWeight: '800', marginTop: '0.35rem' }}>{dashboardStats.tahunIni}</div>
             </div>
-            <div className="dashboard-card" style={{ padding: '1rem' }}>
-              <div className="stats-label" style={{ fontSize: '0.75rem' }}>Total (Bulan Ini)</div>
-              <div className="stats-value" style={{ fontSize: '1.5rem' }}>{dashboardStats.bulanIni}</div>
+            <div
+              className="dashboard-card"
+              style={{
+                padding: '1.15rem 1.25rem',
+                background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.1) 0%, var(--surface) 75%)',
+                border: '1px solid var(--border-color)',
+                borderTop: '3px solid #3b82f6',
+                borderRadius: '14px',
+                boxShadow: '0 4px 14px rgba(59, 130, 246, 0.08)',
+              }}
+            >
+              <div className="stats-label" style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '600' }}>Total (Bulan Ini)</div>
+              <div className="stats-value" style={{ fontSize: '1.75rem', color: '#3b82f6', fontWeight: '800', marginTop: '0.35rem' }}>{dashboardStats.bulanIni}</div>
             </div>
-            <div className="dashboard-card" style={{ padding: '1rem' }}>
-              <div className="stats-label" style={{ fontSize: '0.75rem' }}>Total (Hari Ini)</div>
-              <div className="stats-value" style={{ fontSize: '1.5rem' }}>{dashboardStats.hariIni}</div>
+            <div
+              className="dashboard-card"
+              style={{
+                padding: '1.15rem 1.25rem',
+                background: 'linear-gradient(135deg, rgba(14, 165, 233, 0.1) 0%, var(--surface) 75%)',
+                border: '1px solid var(--border-color)',
+                borderTop: '3px solid #0ea5e9',
+                borderRadius: '14px',
+                boxShadow: '0 4px 14px rgba(14, 165, 233, 0.08)',
+              }}
+            >
+              <div className="stats-label" style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '600' }}>Total (Hari Ini)</div>
+              <div className="stats-value" style={{ fontSize: '1.75rem', color: '#0ea5e9', fontWeight: '800', marginTop: '0.35rem' }}>{dashboardStats.hariIni}</div>
             </div>
           </div>
 
@@ -484,11 +562,21 @@ export default function Home() {
                            data={pieData} 
                            cx="50%" 
                            cy="50%" 
-                           innerRadius={70} 
-                           outerRadius={100} 
+                           innerRadius={68} 
+                           outerRadius={96} 
                            paddingAngle={4} 
                            dataKey="value"
                            stroke="none"
+                           activeIndex={activePieIndex ?? undefined}
+                           activeShape={(props) => (
+                             <Sector
+                               {...props}
+                               outerRadius={props.outerRadius + 9}
+                               style={{ transition: 'all 0.2s ease', cursor: 'pointer', filter: 'drop-shadow(0 4px 10px rgba(0,0,0,0.22))' }}
+                             />
+                           )}
+                           onMouseEnter={(_, index) => setActivePieIndex(index)}
+                           onMouseLeave={() => setActivePieIndex(null)}
                         >
                           {pieData.map((entry, index) => (
                             <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
@@ -536,7 +624,7 @@ export default function Home() {
                               flexShrink: 0 
                             }}></div>
                             <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-                              <span style={{ fontSize: '0.75rem', color: '#fff', fontWeight: '600', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              <span style={{ fontSize: '0.75rem', color: 'var(--text-main)', fontWeight: '600', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                 {jenisMap[entry.name] || entry.name}
                               </span>
                               <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', fontWeight: '500' }}>

@@ -43,6 +43,27 @@
   box-shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
 }
 
+@media (max-width: 768px) {
+  [data-theme="light"] .nav-links {
+    background: var(--surface) !important;
+    color: var(--text-main) !important;
+    border-left: 1px solid var(--border-color) !important;
+  }
+
+  [data-theme="light"] .drawer-header {
+    border-bottom: 1px solid var(--border-color) !important;
+  }
+
+  [data-theme="light"] .nav-dropdown {
+    background: rgba(15, 23, 42, 0.04) !important;
+    border-color: var(--border-color) !important;
+  }
+
+  [data-theme="light"] .mobile-hamburger {
+    color: var(--text-main) !important;
+  }
+}
+
 [data-theme="light"] .btn-primary {
   color: #ffffff;
 }
