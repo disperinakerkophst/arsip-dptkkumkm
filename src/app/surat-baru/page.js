@@ -1,6 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { getList, createItem, NODE_SURAT, NODE_JENIS, NODE_KLASIFIKASI } from '@/lib/firebase';
+import { getList, createItem, reserveNextNoUrut, NODE_SURAT, NODE_JENIS, NODE_KLASIFIKASI } from '@/lib/firebase';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { logActivity } from '@/lib/audit';
@@ -60,6 +60,7 @@ export default function SuratBaru() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [duplicateWarning, setDuplicateWarning] = useState('');
+  const [suggestedNoUrut, setSuggestedNoUrut] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [copySuccess, setCopySuccess] = useState(false);
 
@@ -133,15 +134,16 @@ export default function SuratBaru() {
         const inputYear = new Date(formData.tanggalSurat).getFullYear().toString();
         const allSurat = await getList(NODE_SURAT);
 
-        const isDuplicate = allSurat.some(doc => {
-          if (doc.noUrut !== formData.noUrut || !doc.tanggalSurat) return false;
-          const docYear = new Date(doc.tanggalSurat).getFullYear().toString();
-          return docYear === inputYear;
-        });
+        const yearDocs = allSurat.filter(doc => doc.tanggalSurat && new Date(doc.tanggalSurat).getFullYear().toString() === inputYear);
+        const isDuplicate = yearDocs.some(doc => doc.noUrut === formData.noUrut);
 
         if (isDuplicate) {
-          setDuplicateWarning(`Nomor urut ${formData.noUrut} sudah digunakan di tahun ${inputYear}!`);
+          const maxNoUrut = yearDocs.reduce((max, doc) => Math.max(max, parseInt(doc.noUrut || 0, 10)), 0);
+          const latestSuggested = padZero(maxNoUrut + 1);
+          setSuggestedNoUrut(latestSuggested);
+          setDuplicateWarning(`Nomor urut ${formData.noUrut} sudah digunakan di tahun ${inputYear}! Saran nomor terbaru: ${latestSuggested}`);
         } else {
+          setSuggestedNoUrut('');
           setDuplicateWarning('');
         }
       } catch (err) {
@@ -283,15 +285,31 @@ export default function SuratBaru() {
     try {
       if (!formData.noUrut) throw new Error("Nomor urut wajib diisi");
 
-      // Final check for duplicates before save
+      // Final check for duplicates & atomic counter reservation (First-Come-First-Served)
       const inputYearFinal = new Date(formData.tanggalSurat).getFullYear().toString();
       const allSurat = await getList(NODE_SURAT);
-      const isDuplicateFinal = allSurat.some(doc => {
-        if (doc.noUrut !== formData.noUrut || !doc.tanggalSurat) return false;
-        const docYear = new Date(doc.tanggalSurat).getFullYear().toString();
-        return docYear === inputYearFinal;
-      });
-      if (isDuplicateFinal) throw new Error("Nomor urut baru saja terpakai oleh user lain. Gunakan nomor lain.");
+      const yearDocsFinal = allSurat.filter(doc => doc.tanggalSurat && new Date(doc.tanggalSurat).getFullYear().toString() === inputYearFinal);
+      const existingMaxNoUrut = yearDocsFinal.reduce((max, doc) => Math.max(max, parseInt(doc.noUrut || 0, 10)), 0);
+
+      let finalNoUrut = formData.noUrut;
+      const isDuplicateFinal = yearDocsFinal.some(doc => doc.noUrut === finalNoUrut);
+      if (isDuplicateFinal) {
+        const latestSuggested = padZero(existingMaxNoUrut + 1);
+        setSuggestedNoUrut(latestSuggested);
+        setDuplicateWarning(`Nomor urut ${finalNoUrut} sudah terpakai! Saran nomor terbaru: ${latestSuggested}`);
+        throw new Error(`Nomor urut ${finalNoUrut} baru saja dipakai oleh user lain. Saran nomor urut terbaru yang tersedia: ${latestSuggested}.`);
+      }
+
+      if (parseInt(finalNoUrut, 10) === existingMaxNoUrut + 1) {
+        const reserved = await reserveNextNoUrut(inputYearFinal, existingMaxNoUrut);
+        if (reserved !== finalNoUrut) {
+          setSuggestedNoUrut(reserved);
+          setDuplicateWarning(`Nomor urut ${finalNoUrut} baru saja diambil oleh user lain! Saran nomor terbaru: ${reserved}`);
+          throw new Error(`Nomor urut ${finalNoUrut} baru saja dipakai oleh user lain. Saran nomor urut terbaru yang tersedia: ${reserved}.`);
+        }
+      }
+
+      const finalNomorSurat = `${formData.klasifikasiSurat}/${finalNoUrut}/${formData.jenisSurat}/DPTKKUMKM/${inputYearFinal}`;
 
       // 1. Fetch latest suratId for total count
       const maxSuratId = allSurat.reduce((max, doc) => Math.max(max, Number(doc.suratId || 0)), 0);
@@ -302,16 +320,16 @@ export default function SuratBaru() {
         suratId: nextSuratId,
         jenisSurat: formData.jenisSurat,
         tanggalSurat: new Date(formData.tanggalSurat).toISOString(),
-        nomorSurat: fullNomorSurat,
+        nomorSurat: finalNomorSurat,
         tujuanSurat: formData.tujuanSurat,
         perihal: formData.perihal || null,
         pembuatSurat: formData.pembuatSurat,
-        noUrut: formData.noUrut,
+        noUrut: finalNoUrut,
         klasifikasiSurat: formData.klasifikasiSurat,
         linkFile: null
       });
 
-      await logActivity(user?.name, `Membuat nomor surat baru (${fullNomorSurat})`);
+      await logActivity(user?.name, `Membuat nomor surat baru (${finalNomorSurat})`);
 
       setShowModal(true);
       // Remove the direct redirect, user will close modal or be redirected after delay
@@ -355,6 +373,8 @@ export default function SuratBaru() {
                 name="tanggalSurat" 
                 value={formData.tanggalSurat} 
                 onChange={handleChange} 
+                onClick={(e) => e.currentTarget.showPicker?.()}
+                style={{ cursor: 'pointer' }}
                 required
                 suppressHydrationWarning
               />
@@ -375,8 +395,31 @@ export default function SuratBaru() {
                 Nomor urut otomatis disesuaikan berdasarkan data terakhir di tahun ini.
               </small>
               {duplicateWarning && (
-                <div style={{ color: '#ff4444', fontSize: '0.8rem', marginTop: '0.3rem', fontWeight: 'bold' }}>
-                  ⚠️ {duplicateWarning}
+                <div style={{ color: '#ff4444', fontSize: '0.8rem', marginTop: '0.3rem', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  <span>⚠️ {duplicateWarning}</span>
+                  {suggestedNoUrut && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFormData(prev => ({ ...prev, noUrut: suggestedNoUrut }));
+                        setDuplicateWarning('');
+                        setSuggestedNoUrut('');
+                        setError('');
+                      }}
+                      style={{
+                        padding: '0.2rem 0.6rem',
+                        borderRadius: '6px',
+                        border: '1px solid var(--primary)',
+                        background: 'rgba(26, 115, 232, 0.12)',
+                        color: 'var(--primary)',
+                        fontSize: '0.75rem',
+                        fontWeight: '700',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Pakai Nomor {suggestedNoUrut}
+                    </button>
+                  )}
                 </div>
               )}
             </div>

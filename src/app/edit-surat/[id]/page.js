@@ -259,6 +259,8 @@ export default function EditSurat() {
                 name="tanggalSurat" 
                 value={formData.tanggalSurat} 
                 onChange={handleChange} 
+                onClick={(e) => e.currentTarget.showPicker?.()}
+                style={{ cursor: 'pointer' }}
                 required
               />
             </div>

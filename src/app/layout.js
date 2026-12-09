@@ -28,8 +28,8 @@ export default function RootLayout({ children }) {
               <main className="main-content">
                 {children}
               </main>
-              <footer className="main-footer">
-                @2026-04 V.1.0 - Dibuat Oleh JF Pranata Komputer / Diberdayakan Oleh DPTKKUMKM HST
+              <footer className="main-footer" style={{ color: 'var(--text-main)', opacity: 0.85, fontWeight: 500 }}>
+                @2026-{new Date().getFullYear()} v2.3.0 - Dibuat Oleh JF Pranata Komputer / Diberdayakan Oleh DPTKKUMKM HST
               </footer>
             </div>
           </div>

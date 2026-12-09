@@ -3,6 +3,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import jsPDF from 'jspdf';
+import { formatExportTimestamp } from '@/lib/firebase';
 
 export default function WalkthroughPage() {
   const { user, loading: authLoading } = useAuth();
@@ -357,7 +358,7 @@ export default function WalkthroughPage() {
       false
     );
 
-    doc.save('Panduan_Sistem_Arsip_Digital.pdf');
+    doc.save(`Panduan_Sistem_Penomoran_Digital_Otomatis_${formatExportTimestamp()}.pdf`);
   };
 
   if (authLoading || !user) return <div style={{ padding: '4rem', textAlign: 'center' }}>Memuat...</div>;
@@ -374,6 +375,90 @@ export default function WalkthroughPage() {
           Unduh PDF Panduan
         </button>
       </div>
+
+      {/* RIWAYAT PEMBARUAN & VERSI WEB (TERPISAH DI PALING ATAS) */}
+      <section className="card" style={{ padding: '2rem', marginBottom: '2.5rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
+          <h2 style={{ fontSize: '1.35rem', margin: 0, display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <span style={{ width: '8px', height: '24px', background: 'var(--primary)', borderRadius: '4px' }}></span>
+            Riwayat Pembaruan &amp; Versi Web
+          </h2>
+          <span className="badge" style={{ background: 'rgba(26, 115, 232, 0.12)', color: 'var(--primary)', fontWeight: '700' }}>
+            Versi Aktif: v2.3.0
+          </span>
+        </div>
+
+        <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)', marginBottom: '1.25rem', lineHeight: 1.6 }}>
+          Catatan ini merangkum setiap pembaruan sistem yang telah dirilis agar pengguna dapat mengetahui fitur baru serta peningkatan yang tersedia pada aplikasi SPDO.
+        </p>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+          {[
+            {
+              ver: 'v2.3.0',
+              date: '09 Des 2026',
+              title: 'Penyempurnaan Tema Light/Dark, Grafik Interaktif & Mobile UI',
+              items: [
+                'Modal konfirmasi hapus & sukses penerbitan/perubahan nomor disesuaikan untuk tema light & dark.',
+                'Kartu statistik menggunakan palet keluarga biru, grafik pie interaktif (animasi membesar saat hover), serta sapaan Halo! + ikon waktu.',
+                'Ikon web (favicon) disamakan dengan logo SPDO, sidebar mobile mengikuti tema, teks hero mobile diringkas, dan overflow samping mobile dibersihkan.',
+              ],
+            },
+            {
+              ver: 'v2.2.0',
+              date: '07 Des 2026',
+              title: 'Fitur Ubah Password, Multi-Tujuan Surat & Grafik Laporan',
+              items: [
+                'Penambahan fitur Ubah Password mandiri (navbar) dan oleh Superadmin (Manajemen Pengguna).',
+                'Input Tujuan Surat mendukung multi-penerima (otomatis terpisah koma & auto-tambah saat ketik/simpan).',
+                'Grafik Daftar Klasifikasi Surat dan Tujuan Surat Terbanyak (balok vertikal) ditambahkan ke halaman Laporan, serta filter Triwulan diubah menjadi dropdown.',
+              ],
+            },
+            {
+              ver: 'v2.1.0',
+              date: '03 Des 2026',
+              title: 'Branding SPDO & Penyederhanaan Penomoran Otomatis',
+              items: [
+                'Perubahan identitas web menjadi SPDO (Sistem Penomoran Digital Otomatis) DPTKKUMKM.',
+                'Penghapusan fitur booking, upload berkas surat, dan Kode Bidang agar fokus pada penomoran surat otomatis.',
+              ],
+            },
+            {
+              ver: 'v2.0.0',
+              date: '03 Des 2026',
+              title: 'Migrasi Backend ke Firebase Realtime Database & Auth',
+              items: [
+                'Migrasi penuh database dan autentikasi dari Appwrite ke Firebase Realtime Database & Firebase Authentication.',
+              ],
+            },
+          ].map((log) => (
+            <div
+              key={log.ver}
+              style={{
+                padding: '1rem 1.2rem',
+                borderRadius: '14px',
+                border: '1px solid var(--border-color)',
+                background: 'var(--surface)',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.4rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                  <span className="badge" style={{ background: 'rgba(26, 115, 232, 0.12)', color: 'var(--primary)', fontWeight: '700' }}>
+                    {log.ver}
+                  </span>
+                  <strong style={{ fontSize: '0.95rem', color: 'var(--text-main)' }}>{log.title}</strong>
+                </div>
+                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{log.date}</span>
+              </div>
+              <ul style={{ margin: '0.3rem 0 0 1.2rem', padding: 0, fontSize: '0.85rem', color: 'var(--text-muted)', lineHeight: 1.55 }}>
+                {log.items.map((it, idx) => (
+                  <li key={idx}>{it}</li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </section>
 
       <div style={{ lineHeight: '1.6', color: 'var(--text-main)' }}>
         <section style={{ marginBottom: '2.5rem' }}>

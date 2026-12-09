@@ -44,6 +44,18 @@
 }
 
 @media (max-width: 768px) {
+  html,
+  body,
+  .app-container,
+  .content-wrapper {
+    overflow-x: hidden !important;
+    max-width: 100vw !important;
+  }
+
+  .mobile-menu-overlay:not(.show) {
+    display: none !important;
+  }
+
   [data-theme="light"] .nav-links {
     background: var(--surface) !important;
     color: var(--text-main) !important;

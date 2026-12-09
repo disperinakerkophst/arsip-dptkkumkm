@@ -8,7 +8,7 @@ import {
   reauthenticateWithCredential,
   signOut,
 } from 'firebase/auth';
-import { getDatabase, ref, get, set, push, update, remove, query, limitToFirst } from 'firebase/database';
+import { getDatabase, ref, get, set, push, update, remove, query, limitToFirst, runTransaction } from 'firebase/database';
 
 export const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -230,4 +230,26 @@ export const updateOwnPassword = async (currentPassword, newPassword) => {
       await updateItem(NODE_USERS, userDoc.$id, { nama: parts.join('|') });
     }
   }
+};
+
+/**
+ * Menghasilkan timestamp lokal untuk penamaan file export: YYYY-MM-DD_HH-mm
+ */
+export const formatExportTimestamp = (date = new Date()) => {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}_${pad(date.getHours())}-${pad(date.getMinutes())}`;
+};
+
+/**
+ * Mengambil dan mengunci nomor urut berikutnya secara atomik per tahun menggunakan Firebase runTransaction
+ * agar tidak terjadi bentrok nomor saat 2 staf menginput bersamaan.
+ */
+export const reserveNextNoUrut = async (year, existingMax = 0) => {
+  const db = requireRtdb();
+  const counterRef = ref(db, `counters/noUrut/${year}`);
+  const result = await runTransaction(counterRef, (currentVal) => {
+    const base = Math.max(Number(currentVal || 0), Number(existingMax || 0));
+    return base + 1;
+  });
+  return String(result.snapshot.val()).padStart(3, '0');
 };

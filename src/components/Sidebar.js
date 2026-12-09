@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
-import { updateOwnPassword } from '@/lib/firebase';
+import { updateOwnPassword, getList, NODE_SURAT, NODE_AUDIT } from '@/lib/firebase';
 
 export default function Sidebar() {
   const pathname = usePathname();
@@ -18,6 +18,8 @@ export default function Sidebar() {
   const [passLoading, setPassLoading] = useState(false);
   const [passError, setPassError] = useState('');
   const [passSuccess, setPassSuccess] = useState('');
+  const [missingNumbers, setMissingNumbers] = useState([]);
+  const [showNotifModal, setShowNotifModal] = useState(false);
 
   useEffect(() => {
     setMounted(true);
@@ -37,6 +39,90 @@ export default function Sidebar() {
     window.addEventListener('highlightLogin', handleHighlight);
     return () => window.removeEventListener('highlightLogin', handleHighlight);
   }, []);
+
+  useEffect(() => {
+    if (!user) {
+      setMissingNumbers([]);
+      return;
+    }
+    const loadMissingNumbers = async () => {
+      try {
+        const [allSurat, allAudit] = await Promise.all([
+          getList(NODE_SURAT),
+          getList(NODE_AUDIT).catch(() => []),
+        ]);
+        const currentYearStr = new Date().getFullYear().toString();
+        const yearDocs = allSurat.filter(
+          (doc) => doc.tanggalSurat && new Date(doc.tanggalSurat).getFullYear().toString() === currentYearStr
+        );
+        const numToDateMap = new Map();
+        let maxNumThisYear = 0;
+        yearDocs.forEach((doc) => {
+          const num = parseInt(doc.noUrut || 0, 10);
+          if (num > 0) {
+            numToDateMap.set(num, doc.tanggalSurat);
+            if (num > maxNumThisYear) maxNumThisYear = num;
+          }
+        });
+
+        const deletedNoUrutSet = new Set();
+        allAudit.forEach((act) => {
+          const text = act.aktivitas || '';
+          if (!text.toLowerCase().includes('menghapus')) return;
+          const match = text.match(/\[R:([^\]]+)\]/);
+          if (match) {
+            try {
+              const jsonStr = typeof window !== 'undefined'
+                ? decodeURIComponent(escape(atob(match[1])))
+                : Buffer.from(match[1], 'base64').toString('utf8');
+              const parsed = JSON.parse(jsonStr);
+              const delYear = parsed.t ? new Date(parsed.t).getFullYear().toString() : '';
+              if (parsed.u && delYear === currentYearStr) {
+                deletedNoUrutSet.add(String(parsed.u).padStart(3, '0'));
+              }
+            } catch (e) {}
+          }
+        });
+
+        const fmt = (iso) =>
+          iso
+            ? new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })
+                .format(new Date(iso))
+                .replace(/\./g, '')
+            : '-';
+
+        const list = [];
+        for (let i = 1; i < maxNumThisYear; i++) {
+          if (!numToDateMap.has(i)) {
+            let prevDate = null;
+            for (let p = i - 1; p >= 1; p--) {
+              if (numToDateMap.has(p)) { prevDate = numToDateMap.get(p); break; }
+            }
+            let nextDate = null;
+            for (let n = i + 1; n <= maxNumThisYear; n++) {
+              if (numToDateMap.has(n)) { nextDate = numToDateMap.get(n); break; }
+            }
+            const noStr = String(i).padStart(3, '0');
+            const rangeText = prevDate && nextDate
+              ? `${fmt(prevDate)} – ${fmt(nextDate)}`
+              : nextDate
+              ? `s/d ${fmt(nextDate)}`
+              : prevDate
+              ? `mulai ${fmt(prevDate)}`
+              : '-';
+
+            list.push({
+              noUrut: noStr,
+              status: deletedNoUrutSet.has(noStr) ? 'Bekas Dihapus' : 'Terlewat',
+              rangeText,
+            });
+          }
+        }
+        setMissingNumbers(list);
+      } catch (e) {}
+    };
+    loadMissingNumbers();
+  }, [user, pathname]);
 
   const toggleTheme = () => {
     const nextTheme = theme === 'dark' ? 'light' : 'dark';
@@ -242,10 +328,144 @@ export default function Sidebar() {
         </button>
 
         {user ? (
-          <div className="nav-user">
-             <span style={{ fontSize: '0.8rem', fontWeight: 'bold', color: '#e0e0e0', whiteSpace: 'nowrap' }}>
+          <div className="nav-user" style={{ position: 'relative' }}>
+             <span style={{ fontSize: '0.8rem', fontWeight: 'bold', color: 'var(--text-main)', whiteSpace: 'nowrap' }}>
                Halo, {user.name || 'Admin'}
              </span>
+             <button
+               onClick={() => setShowNotifModal((prev) => !prev)}
+               title="Notifikasi Nomor Kosong / Terlewat"
+               style={{ position: 'relative', padding: '0 0 0 0.6rem', color: missingNumbers.length > 0 ? '#f59e0b' : 'var(--text-muted)', border: 'none', background: 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', outline: 'none', borderLeft: '1px solid var(--border-color)' }}
+             >
+               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                 <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                 <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+               </svg>
+               {missingNumbers.length > 0 && (
+                 <span
+                   style={{
+                     position: 'absolute',
+                     top: '-5px',
+                     right: '-6px',
+                     minWidth: '15px',
+                     height: '15px',
+                     padding: '0 4px',
+                     borderRadius: '999px',
+                     background: '#ef4444',
+                     color: '#fff',
+                     fontSize: '0.62rem',
+                     fontWeight: '800',
+                     display: 'flex',
+                     alignItems: 'center',
+                     justifyContent: 'center',
+                     lineHeight: 1,
+                   }}
+                 >
+                   {missingNumbers.length}
+                 </span>
+               )}
+             </button>
+
+             {showNotifModal && (
+               <>
+                 <div
+                   onClick={() => setShowNotifModal(false)}
+                   style={{ position: 'fixed', inset: 0, zIndex: 999 }}
+                 />
+                 <div
+                   style={{
+                     position: 'absolute',
+                     top: 'calc(100% + 12px)',
+                     right: 0,
+                     width: 'min(360px, calc(100vw - 2rem))',
+                     maxHeight: '75vh',
+                     display: 'flex',
+                     flexDirection: 'column',
+                     padding: '1rem',
+                     borderRadius: '14px',
+                     background: 'var(--surface)',
+                     border: '1px solid var(--border-color)',
+                     boxShadow: '0 14px 36px rgba(0, 0, 0, 0.25)',
+                     zIndex: 1000,
+                     textAlign: 'left',
+                   }}
+                 >
+                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+                     <strong style={{ fontSize: '0.95rem', color: 'var(--text-main)' }}>
+                       Nomor Urut Kosong
+                     </strong>
+                     <span className="badge" style={{ background: 'rgba(245, 158, 11, 0.14)', color: '#f59e0b', fontWeight: '700' }}>
+                       {missingNumbers.length} Nomor
+                     </span>
+                   </div>
+
+                   {missingNumbers.length === 0 ? (
+                     <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', margin: '0.5rem 0' }}>
+                       Tidak ada nomor urut yang terlewat atau bekas dihapus pada tahun ini.
+                     </p>
+                   ) : (
+                     <div style={{ maxHeight: '260px', overflowY: 'auto', overscrollBehavior: 'contain', display: 'flex', flexDirection: 'column', gap: '0.45rem', paddingRight: '0.25rem', marginBottom: '0.85rem' }}>
+                       {missingNumbers.map((m) => (
+                         <div
+                           key={m.noUrut}
+                           style={{
+                             padding: '0.55rem 0.75rem',
+                             borderRadius: '10px',
+                             border: '1px solid var(--border-color)',
+                             background: 'rgba(26, 115, 232, 0.04)',
+                             display: 'flex',
+                             justifyContent: 'space-between',
+                             alignItems: 'center',
+                             flexWrap: 'wrap',
+                             gap: '0.35rem',
+                           }}
+                         >
+                           <div>
+                             <strong style={{ color: 'var(--primary)', fontSize: '0.85rem' }}>No. {m.noUrut}</strong>{' '}
+                             <span style={{ fontSize: '0.72rem', fontWeight: '700', color: m.status === 'Bekas Dihapus' ? 'var(--error)' : '#f59e0b' }}>
+                               ({m.status})
+                             </span>
+                           </div>
+                           <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                             {m.rangeText}
+                           </span>
+                         </div>
+                       ))}
+                     </div>
+                   )}
+
+                   <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: 'auto' }}>
+                     <Link
+                       href="/surat-baru"
+                       onClick={() => { setShowNotifModal(false); setIsMenuOpen(false); }}
+                       className="btn-primary"
+                       style={{ flex: 1, textAlign: 'center', textDecoration: 'none', padding: '0.55rem 0.75rem', fontSize: '0.8rem' }}
+                     >
+                       + Surat Baru
+                     </Link>
+                     {role === 'superadmin' && (
+                       <Link
+                         href="/audit-log"
+                         onClick={() => { setShowNotifModal(false); setIsMenuOpen(false); }}
+                         style={{
+                           flex: 1,
+                           textAlign: 'center',
+                           textDecoration: 'none',
+                           padding: '0.55rem 0.75rem',
+                           borderRadius: '8px',
+                           border: '1px solid var(--border-color)',
+                           color: 'var(--text-main)',
+                           fontWeight: '600',
+                           fontSize: '0.8rem',
+                         }}
+                       >
+                         Audit Log
+                       </Link>
+                     )}
+                   </div>
+                 </div>
+               </>
+             )}
              <button
                onClick={() => {
                  setPassForm({ oldPassword: '', newPassword: '', confirmPassword: '' });

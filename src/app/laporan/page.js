@@ -1,6 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { getList, NODE_SURAT, NODE_JENIS, NODE_KLASIFIKASI } from '@/lib/firebase';
+import { getList, formatExportTimestamp, NODE_SURAT, NODE_JENIS, NODE_KLASIFIKASI } from '@/lib/firebase';
 import { useAuth } from '@/context/AuthContext';
 import { useRouter } from 'next/navigation';
 import jsPDF from 'jspdf';
@@ -393,7 +393,7 @@ export default function LaporanPage() {
   const handleExportPDF = () => {
     const doc = generatePDF();
     const periodName = bulan !== 'all' ? `${BULAN[parseInt(bulan)]}_${tahun}` : `Tahun_${tahun}`;
-    doc.save(`Laporan_Statistik_${periodName}.pdf`);
+    doc.save(`Laporan_Statistik_${periodName}_${formatExportTimestamp()}.pdf`);
   };
 
   const handleExportExcel = () => {
@@ -512,7 +512,7 @@ export default function LaporanPage() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `Data_Penomoran_Surat_${filePeriod}.xls`;
+    link.download = `Data_Penomoran_Surat_${filePeriod}_${formatExportTimestamp()}.xls`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

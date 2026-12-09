@@ -1,6 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { getList, createItem, deleteItem, NODE_JENIS, NODE_KLASIFIKASI } from '@/lib/firebase';
+import { getList, createItem, deleteItem, formatExportTimestamp, NODE_JENIS, NODE_KLASIFIKASI, NODE_SURAT, NODE_AUDIT, NODE_USERS } from '@/lib/firebase';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { logActivity } from '@/lib/audit';
@@ -18,6 +18,7 @@ export default function Pengaturan() {
   
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [backingUp, setBackingUp] = useState(false);
 
   // States for Bulk Import & Preview (Jenis & Klasifikasi)
   const [activeBulkTarget, setActiveBulkTarget] = useState(null); // null | 'jenis' | 'klasifikasi'
@@ -104,6 +105,43 @@ export default function Pengaturan() {
       fetchData();
     } catch (err) {
       setError("Gagal menghapus: " + err.message);
+    }
+  };
+
+  const handleBackupDatabase = async () => {
+    setBackingUp(true);
+    setError('');
+    setSuccess('');
+    try {
+      const [surat, jenis, klasifikasi, auditLogs, users] = await Promise.all([
+        getList(NODE_SURAT),
+        getList(NODE_JENIS),
+        getList(NODE_KLASIFIKASI),
+        getList(NODE_AUDIT),
+        getList(NODE_USERS),
+      ]);
+
+      const backupPayload = {
+        exportedAt: new Date().toISOString(),
+        data: { surat, jenis_surat: jenis, klasifikasi_surat: klasifikasi, auditLogs, users },
+      };
+
+      const blob = new Blob([JSON.stringify(backupPayload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Backup_SPDO_${formatExportTimestamp()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+
+      await logActivity(user.name, 'Mengunduh backup database JSON');
+      setSuccess('Backup database JSON berhasil diunduh.');
+    } catch (err) {
+      setError('Gagal membuat backup: ' + err.message);
+    } finally {
+      setBackingUp(false);
     }
   };
 
@@ -506,6 +544,30 @@ export default function Pengaturan() {
 
       {error && <div className="alert alert-error" style={{ marginBottom: '1.5rem' }}>{error}</div>}
       {success && <div className="alert alert-success" style={{ marginBottom: '1.5rem' }}>{success}</div>}
+
+      {/* BACKUP DATABASE 1-KLIK */}
+      <div className="card" style={{ padding: '1.5rem 2rem', marginBottom: '2rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+        <div>
+          <h3 style={{ margin: '0 0 0.25rem 0' }}>Backup Database (JSON)</h3>
+          <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+            Unduh salinan lengkap data surat, jenis, klasifikasi, audit log, dan pengguna dari Firebase Realtime Database.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={handleBackupDatabase}
+          disabled={backingUp}
+          className="btn-primary"
+          style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', width: 'auto', padding: '0.65rem 1.25rem' }}
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+          {backingUp ? 'Menyiapkan Backup...' : 'Unduh Backup JSON'}
+        </button>
+      </div>
 
       <div className="stack-on-mobile" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '2rem' }}>
         
