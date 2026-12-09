@@ -25,16 +25,24 @@ export default function TujuanMultiInput({ value = '', onChange, suggestions = [
       .slice(0, 8);
   }, [suggestions, selectedList, inputValue]);
 
-  const addTujuan = (rawText) => {
-    const trimmed = (rawText || '').trim();
-    if (!trimmed) return;
-    if (selectedList.some((item) => item.toLowerCase() === trimmed.toLowerCase())) {
-      setInputValue('');
-      setIsOpen(false);
-      return;
+  const addMultipleTujuan = (items) => {
+    const next = [...selectedList];
+    items.forEach((raw) => {
+      const trimmed = (raw || '').trim();
+      if (trimmed && !next.some((item) => item.toLowerCase() === trimmed.toLowerCase())) {
+        next.push(trimmed);
+      }
+    });
+    if (next.length !== selectedList.length) {
+      onChange(next.join(', '));
     }
-    const next = [...selectedList, trimmed];
-    onChange(next.join(', '));
+  };
+
+  const addTujuan = (rawText) => {
+    const parts = (rawText || '').split(',').map((s) => s.trim()).filter(Boolean);
+    if (parts.length > 0) {
+      addMultipleTujuan(parts);
+    }
     setInputValue('');
     setIsOpen(false);
   };
@@ -100,11 +108,25 @@ export default function TujuanMultiInput({ value = '', onChange, suggestions = [
           type="text"
           value={inputValue}
           onChange={(e) => {
-            setInputValue(e.target.value);
+            const val = e.target.value;
+            if (val.includes(',')) {
+              const segments = val.split(',');
+              const remainder = segments.pop() || '';
+              addMultipleTujuan(segments);
+              setInputValue(remainder);
+            } else {
+              setInputValue(val);
+            }
             setIsOpen(true);
           }}
           onFocus={() => setIsOpen(true)}
-          onBlur={() => setTimeout(() => setIsOpen(false), 180)}
+          onBlur={() => {
+            if (inputValue.trim()) {
+              addTujuan(inputValue);
+            } else {
+              setTimeout(() => setIsOpen(false), 180);
+            }
+          }}
           onKeyDown={handleKeyDown}
           placeholder={
             selectedList.length > 0

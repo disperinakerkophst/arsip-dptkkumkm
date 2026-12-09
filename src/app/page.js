@@ -61,6 +61,7 @@ export default function Home() {
   const [suratList, setSuratList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [deleteModal, setDeleteModal] = useState({ open: false, id: null, nomorSurat: '', deleting: false });
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   
@@ -249,28 +250,35 @@ export default function Home() {
     }
   };
 
-  const handleDelete = async (id, nomorSurat) => {
+  const handleDelete = (id, nomorSurat) => {
     if (role === 'pembuat_surat') {
-      alert('Maaf, role Pencatat Surat tidak memiliki izin untuk menghapus arsip.');
+      alert('Maaf, role Pencatat Surat tidak memiliki izin untuk menghapus data surat.');
       return;
     }
-    if(!window.confirm('Yakin ingin menghapus arsip surat ini? Riwayat data akan disimpan di audit log untuk pemulihan.')) return;
+    setDeleteModal({ open: true, id, nomorSurat: nomorSurat || id, deleting: false });
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteModal.id) return;
+    setDeleteModal(prev => ({ ...prev, deleting: true }));
     try {
       // Ambil data dulu sebelum dihapus agar bisa direstore nantinya
-      const doc = await getItem(NODE_SURAT, id);
+      const doc = await getItem(NODE_SURAT, deleteModal.id);
       if (!doc) throw new Error('Dokumen tidak ditemukan.');
       
       // Hapus dokumen
-      await deleteItem(NODE_SURAT, id);
+      await deleteItem(NODE_SURAT, deleteModal.id);
       
       // Catat dengan payload data yang dihapus
-      await logActivity(user?.name, `Menghapus dokumen surat dengan Nomor: ${nomorSurat || doc.nomorSurat || id}`, doc);
+      await logActivity(user?.name, `Menghapus dokumen surat dengan Nomor: ${deleteModal.nomorSurat || doc.nomorSurat || deleteModal.id}`, doc);
       
+      setDeleteModal({ open: false, id: null, nomorSurat: '', deleting: false });
       fetchSurat(page);
       if (user && role) fetchDashboardData();
     } catch(e) {
       console.error(e);
       alert('Gagal menghapus surat: ' + e.message);
+      setDeleteModal(prev => ({ ...prev, deleting: false }));
     }
   };
 
@@ -859,6 +867,85 @@ export default function Home() {
           </>
         )}
       </div>
+
+      {/* MODAL KONFIRMASI HAPUS */}
+      {deleteModal.open && (
+        <div className="modal-overlay" onClick={() => !deleteModal.deleting && setDeleteModal({ open: false, id: null, nomorSurat: '', deleting: false })}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '430px' }}>
+            <div
+              className="modal-icon"
+              style={{
+                background: 'rgba(242, 184, 181, 0.14)',
+                color: 'var(--error)',
+                border: '1px solid rgba(242, 184, 181, 0.35)',
+              }}
+            >
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="3 6 5 6 21 6" />
+                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                <line x1="10" y1="11" x2="10" y2="17" />
+                <line x1="14" y1="11" x2="14" y2="17" />
+              </svg>
+            </div>
+            <h3 style={{ fontSize: '1.35rem', fontWeight: '800', color: 'var(--text-main)', margin: '0 0 0.5rem 0' }}>
+              Hapus Data Surat?
+            </h3>
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', lineHeight: 1.5, marginBottom: '1rem' }}>
+              Yakin ingin menghapus surat berikut secara permanen? Riwayat data akan tetap disimpan di Audit Log untuk pemulihan.
+            </p>
+            <div
+              style={{
+                marginBottom: '1.5rem',
+                padding: '0.85rem 1rem',
+                borderRadius: '12px',
+                background: 'rgba(26, 115, 232, 0.08)',
+                border: '1px solid var(--border-color)',
+              }}
+            >
+              <span className="modal-number" style={{ fontSize: '0.95rem', color: 'var(--primary)', fontWeight: '700' }}>
+                {deleteModal.nomorSurat}
+              </span>
+            </div>
+            <div className="modal-actions" style={{ display: 'flex', gap: '0.75rem' }}>
+              <button
+                type="button"
+                disabled={deleteModal.deleting}
+                onClick={() => setDeleteModal({ open: false, id: null, nomorSurat: '', deleting: false })}
+                style={{
+                  flex: 1,
+                  padding: '0.75rem 1rem',
+                  borderRadius: '10px',
+                  border: '1px solid var(--border-color)',
+                  background: 'transparent',
+                  color: 'var(--text-main)',
+                  fontWeight: '600',
+                  cursor: deleteModal.deleting ? 'not-allowed' : 'pointer',
+                }}
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={deleteModal.deleting}
+                onClick={confirmDelete}
+                style={{
+                  flex: 1,
+                  padding: '0.75rem 1rem',
+                  borderRadius: '10px',
+                  border: 'none',
+                  background: 'var(--error)',
+                  color: '#fff',
+                  fontWeight: '700',
+                  cursor: deleteModal.deleting ? 'not-allowed' : 'pointer',
+                  opacity: deleteModal.deleting ? 0.7 : 1,
+                }}
+              >
+                {deleteModal.deleting ? 'Menghapus...' : 'Ya, Hapus'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

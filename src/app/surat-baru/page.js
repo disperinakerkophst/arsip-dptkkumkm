@@ -458,9 +458,19 @@ export default function SuratBaru() {
               Nomor surat Anda telah berhasil di-input ke sistem.
             </p>
             
-            <div className="modal-number-box">
-              <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '0.5rem', display: 'block' }}>Nomor Surat Resmi:</span>
-              <span className="modal-number">{fullNomorSurat}</span>
+            <div
+              style={{
+                marginBottom: '1.5rem',
+                padding: '1rem 1.25rem',
+                borderRadius: '12px',
+                background: 'rgba(26, 115, 232, 0.08)',
+                border: '1px solid var(--border-color)',
+              }}
+            >
+              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '0.4rem', display: 'block', fontWeight: '600' }}>
+                Nomor Surat Resmi:
+              </span>
+              <span className="modal-number" style={{ color: 'var(--primary)', fontWeight: '700' }}>{fullNomorSurat}</span>
             </div>
 
             <div className="modal-actions">

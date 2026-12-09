@@ -346,14 +346,24 @@ export default function EditSurat() {
                 <polyline points="20 6 9 17 4 12"></polyline>
               </svg>
             </div>
-            <h3 className="modal-title">Perubahan Berhasil Disimpan!</h3>
+            <h3 className="modal-title" style={{ color: 'var(--text-main)' }}>Perubahan Berhasil Disimpan!</h3>
             <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
               Data surat telah diperbarui dalam sistem.
             </p>
             
-            <div className="modal-number-box">
-              <span style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', marginBottom: '0.5rem', display: 'block' }}>Nomor Surat:</span>
-              <span className="modal-number">{fullNomorSurat}</span>
+            <div
+              style={{
+                marginBottom: '1.5rem',
+                padding: '1rem 1.25rem',
+                borderRadius: '12px',
+                background: 'rgba(26, 115, 232, 0.08)',
+                border: '1px solid var(--border-color)',
+              }}
+            >
+              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '0.4rem', display: 'block', fontWeight: '600' }}>
+                Nomor Surat:
+              </span>
+              <span className="modal-number" style={{ color: 'var(--primary)', fontWeight: '700' }}>{fullNomorSurat}</span>
             </div>
 
             <div className="modal-actions">
