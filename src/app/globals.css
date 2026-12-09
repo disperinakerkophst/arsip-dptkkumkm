@@ -43,6 +43,205 @@
   box-shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
 }
 
+@keyframes navbarFadeSlide {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.navbar-brand {
+  animation: navbarFadeSlide 0.45s ease-out;
+}
+
+.navbar-brand-logo {
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.25s ease;
+}
+
+.navbar-brand-logo:hover {
+  transform: scale(1.08) rotate(-2deg);
+  filter: drop-shadow(0 4px 10px rgba(26, 115, 232, 0.28));
+}
+
+.navbar-brand .navbar-title {
+  transition: color 0.25s ease, letter-spacing 0.25s ease;
+}
+
+.navbar-brand:hover .navbar-title {
+  color: var(--primary);
+  letter-spacing: 0.5px;
+}
+
+@keyframes greetingIconFloat {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+    box-shadow: 0 2px 8px rgba(26, 115, 232, 0.12);
+  }
+  50% {
+    transform: translateY(-2px) scale(1.06);
+    box-shadow: 0 6px 14px rgba(26, 115, 232, 0.25);
+  }
+}
+
+.greeting-time-icon {
+  animation: greetingIconFloat 3s ease-in-out infinite;
+  transition: transform 0.2s ease;
+}
+
+.greeting-time-icon:hover {
+  transform: scale(1.12) rotate(6deg);
+}
+
+@keyframes sunSpinSlow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.sun-spin-icon {
+  animation: sunSpinSlow 12s linear infinite;
+}
+
+@keyframes sunriseRise {
+  0%, 100% {
+    transform: translateY(1px);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+.sunrise-icon {
+  animation: sunriseRise 2.6s ease-in-out infinite;
+}
+
+@keyframes sunsetSet {
+  0%, 100% {
+    transform: translateY(-1.5px);
+  }
+  50% {
+    transform: translateY(1.5px);
+  }
+}
+
+.sunset-icon {
+  animation: sunsetSet 2.8s ease-in-out infinite;
+}
+
+@keyframes moonSway {
+  0%, 100% {
+    transform: rotate(-8deg);
+  }
+  50% {
+    transform: rotate(8deg);
+  }
+}
+
+.moon-icon {
+  animation: moonSway 3.5s ease-in-out infinite;
+}
+
+@keyframes rocketIntroLaunch {
+  0% {
+    opacity: 0;
+    transform: translate(-18px, 36px) scale(3.2) rotate(6deg);
+  }
+  25% {
+    opacity: 1;
+    transform: translate(-12px, 22px) scale(2.8) rotate(2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes rocketLaunch {
+  0%, 100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate(2px, -3px) rotate(-5deg);
+  }
+}
+
+.hero-rocket {
+  display: inline-block;
+  will-change: transform, opacity;
+  animation: rocketIntroLaunch 1.9s cubic-bezier(0.22, 1, 0.36, 1) 1, rocketLaunch 2.4s ease-in-out 1.9s infinite;
+}
+
+@keyframes btnGlowPulse {
+  0%, 100% {
+    box-shadow: 0 4px 16px rgba(26, 115, 232, 0.35), 0 0 0 0 rgba(26, 115, 232, 0.45);
+  }
+  50% {
+    box-shadow: 0 8px 28px rgba(26, 115, 232, 0.6), 0 0 0 8px rgba(26, 115, 232, 0);
+  }
+}
+
+@keyframes btnShimmerSweep {
+  0% {
+    transform: translateX(-140%) skewX(-20deg);
+  }
+  40%, 100% {
+    transform: translateX(220%) skewX(-20deg);
+  }
+}
+
+.hero-cta-btn {
+  position: relative;
+  overflow: hidden;
+  animation: btnGlowPulse 2.4s ease-in-out infinite;
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease !important;
+}
+
+.hero-cta-btn::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 45%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.38), transparent);
+  animation: btnShimmerSweep 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.hero-cta-btn:hover {
+  transform: translateY(-2px) scale(1.03);
+}
+
+.hero-cta-btn svg {
+  transition: transform 0.25s ease;
+}
+
+.hero-cta-btn:hover svg {
+  transform: rotate(90deg);
+}
+
+@keyframes welcomeCardReveal {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.welcome-card {
+  animation: welcomeCardReveal 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 @media (max-width: 768px) {
   html,
   body,

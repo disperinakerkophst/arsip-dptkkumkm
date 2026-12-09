@@ -41,6 +41,9 @@ export const AuthProvider = ({ children }) => {
       return;
     }
 
+    // Tampilkan user segera tanpa menunggu roundtrip RTDB users
+    setUser(baseUser);
+
     try {
       const usersList = await getList(NODE_USERS);
       let userData = usersList.find((u) => u.userId === firebaseUser.uid);

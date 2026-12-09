@@ -351,7 +351,7 @@ export default function Home() {
     <div>
       {/* HERO SECTION */}
       <section className="hero-section">
-        <div className="hero-badge">🚀 Sistem Penomoran Digital Otomatis</div>
+        <div className="hero-badge"><span className="hero-rocket">🚀</span> Sistem Penomoran Digital Otomatis</div>
         <h1 className="hero-title" style={{ minHeight: '2.2em' }}>
           {heroTitle ? <>{heroTitle[0]}<br/>{heroTitle[1]}</> : null}
         </h1>
@@ -366,7 +366,7 @@ export default function Home() {
               onClick={() => {
                 router.push('/login');
               }}
-              className="btn-primary" 
+              className="btn-primary hero-cta-btn" 
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                 <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
@@ -374,7 +374,7 @@ export default function Home() {
               Buat Nomor Baru
             </button>
           ) : (
-            <Link href="/surat-baru" className="btn-primary">
+            <Link href="/surat-baru" className="btn-primary hero-cta-btn">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                 <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
               </svg>
@@ -437,6 +437,7 @@ export default function Home() {
           <div style={{ flex: 1, minWidth: '300px' }}>
             <h3 style={{ margin: 0, fontSize: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
               <span
+                className="greeting-time-icon"
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -454,27 +455,27 @@ export default function Home() {
                   const h = new Date().getHours();
                   if (h < 10) {
                     return (
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                      <svg className="sunrise-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M12 2v4" /><path d="m4.93 10.93 1.41 1.41" /><path d="M2 18h2" /><path d="M20 18h2" /><path d="m19.07 10.93-1.41 1.41" /><path d="M22 22H2" /><path d="m8 6 4-4 4 4" /><path d="M16 18a4 4 0 0 0-8 0" />
                       </svg>
                     );
                   }
                   if (h < 15) {
                     return (
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                      <svg className="sun-spin-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                         <circle cx="12" cy="12" r="4" /><path d="M12 2v2" /><path d="M12 20v2" /><path d="m4.93 4.93 1.41 1.41" /><path d="m17.66 17.66 1.41 1.41" /><path d="M2 12h2" /><path d="M20 12h2" /><path d="m6.34 17.66-1.41 1.41" /><path d="m19.07 4.93-1.41 1.41" />
                       </svg>
                     );
                   }
                   if (h < 18) {
                     return (
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                      <svg className="sunset-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M12 10V2" /><path d="m4.93 10.93 1.41 1.41" /><path d="M2 18h2" /><path d="M20 18h2" /><path d="m19.07 10.93-1.41 1.41" /><path d="M22 22H2" /><path d="m16 6-4 4-4-4" /><path d="M16 18a4 4 0 0 0-8 0" />
                       </svg>
                     );
                   }
                   return (
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <svg className="moon-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
                     </svg>
                   );
@@ -579,7 +580,12 @@ export default function Home() {
                            onMouseLeave={() => setActivePieIndex(null)}
                         >
                           {pieData.map((entry, index) => (
-                            <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                            <Cell
+                              key={`cell-${index}`}
+                              fill={COLORS[index % COLORS.length]}
+                              fillOpacity={activePieIndex === null || activePieIndex === index ? 1 : 0.4}
+                              style={{ transition: 'fill-opacity 0.2s ease' }}
+                            />
                           ))}
                         </Pie>
                         <RechartsTooltip 
@@ -604,15 +610,20 @@ export default function Home() {
                       return (
                         <div 
                           key={entry.name} 
+                          onMouseEnter={() => setActivePieIndex(index)}
+                          onMouseLeave={() => setActivePieIndex(null)}
                           style={{ 
                             display: 'flex', 
                             alignItems: 'center', 
                             justifyContent: 'space-between',
                             padding: '0.5rem 0.75rem', 
-                            background: 'rgba(255,255,255,0.02)', 
+                            background: activePieIndex === index ? 'rgba(26, 115, 232, 0.1)' : 'rgba(255,255,255,0.02)', 
                             borderRadius: '10px', 
-                            border: '1px solid rgba(255,255,255,0.03)',
-                            minWidth: 0
+                            border: `1px solid ${activePieIndex === index ? COLORS[index % COLORS.length] : 'rgba(255,255,255,0.03)'}`,
+                            minWidth: 0,
+                            cursor: 'pointer',
+                            transition: 'all 0.2s ease',
+                            transform: activePieIndex === index ? 'translateY(-1px)' : 'none',
                           }}
                         >
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', minWidth: 0, flex: 1 }}>

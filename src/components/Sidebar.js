@@ -159,8 +159,23 @@ export default function Sidebar() {
   return (
     <header className="top-navbar">
       <Link href="/" style={{ textDecoration: 'none' }} onClick={handleScrollToTop}>
-        <div className="navbar-brand">
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ marginRight: '2px' }}>
+        <div className="navbar-brand" style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+          <img
+            src="/logo_dinas.png"
+            alt="Logo DPTKKUMKM"
+            className="navbar-brand-logo"
+            style={{ height: '46px', width: 'auto', objectFit: 'contain', display: 'block', flexShrink: 0 }}
+          />
+          <span
+            aria-hidden="true"
+            style={{
+              width: '1px',
+              height: '36px',
+              background: 'linear-gradient(to bottom, transparent, var(--border-color), transparent)',
+              flexShrink: 0,
+            }}
+          />
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" className="navbar-brand-logo" style={{ flexShrink: 0 }}>
             <rect x="3" y="15" width="18" height="6" rx="2" stroke="var(--primary)" strokeWidth="2" strokeLinejoin="round"/>
             <path d="M5 15V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v10" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
             <path d="M9 7h6" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" opacity="0.6"/>
@@ -193,10 +208,28 @@ export default function Sidebar() {
       <nav className={`nav-links ${isMenuOpen ? 'show' : ''}`}>
         {/* Brand in Drawer (Mobile Only) */}
         <div className="drawer-header hide-on-desktop">
-          <div className="navbar-brand">
-            <div className="navbar-logo">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
-            </div>
+          <div className="navbar-brand" style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+            <img
+              src="/logo_dinas.png"
+              alt="Logo DPTKKUMKM"
+              style={{ height: '40px', width: 'auto', objectFit: 'contain', display: 'block', flexShrink: 0 }}
+            />
+            <span
+              aria-hidden="true"
+              style={{
+                width: '1px',
+                height: '32px',
+                background: 'linear-gradient(to bottom, transparent, var(--border-color), transparent)',
+                flexShrink: 0,
+              }}
+            />
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ flexShrink: 0 }}>
+              <rect x="3" y="15" width="18" height="6" rx="2" stroke="var(--primary)" strokeWidth="2" strokeLinejoin="round"/>
+              <path d="M5 15V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v10" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+              <path d="M9 7h6" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" opacity="0.6"/>
+              <path d="M9 11h6" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" opacity="0.6"/>
+              <circle cx="12" cy="18" r="1.5" fill="var(--primary)"/>
+            </svg>
             <div className="navbar-brand-text" style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.15 }}>
               <span className="navbar-title"><b>SPDO</b></span>
               <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)', fontWeight: 500 }}>
