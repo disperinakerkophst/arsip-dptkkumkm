@@ -28,8 +28,8 @@ Baca dokumen/foto surat ini dan ekstrak data berikut dalam format JSON valid:
 - "tanggalSurat": tanggal surat dalam format YYYY-MM-DD (kosongkan "" jika tidak ditemukan)
 - "tujuanSurat": nama penerima / tujuan surat (bagian "Kepada Yth." atau "Yth."). Jika lebih dari satu penerima, pisahkan dengan koma ", " (kosongkan "" jika tidak ditemukan)
 - "perihal": isi perihal/hal surat secara ringkas dan jelas (kosongkan "" jika tidak ditemukan)
-- "jenisSurat": pilih SATU kode "value" yang paling sesuai dari daftar jenis surat berikut: ${jenisRaw} (kosongkan "" jika tidak yakin)
-- "klasifikasiSurat": pilih SATU kode "value" yang paling sesuai dari daftar klasifikasi berikut: ${klasifikasiRaw} (kosongkan "" jika tidak yakin)
+- "jenisSurat": analisis judul maupun isi/konteks surat, lalu pilih SATU kode "value" yang paling berkaitan atau paling sesuai dari daftar jenis surat berikut (termasuk jika ada jenis baru): ${jenisRaw}. Jika surat bersifat umum/biasa dan tidak masuk kategori khusus lainnya, pilih kode untuk Surat Biasa (misalnya "B") jika tersedia di daftar. Kosongkan "" hanya jika dokumen sama sekali tidak terbaca.
+- "klasifikasiSurat": periksa terlebih dahulu bagian "Nomor" surat yang tertera pada dokumen/foto (biasanya kode klasifikasi ada di bagian awal nomor surat, misalnya 005/..., 518/..., 800/..., atau kode angka di depan nomor) dan cocokkan dengan daftar klasifikasi berikut; jika tidak ada nomor surat atau tidak cocok, analisis topik/isi surat lalu pilih SATU kode "value" yang paling berkaitan dari daftar berikut: ${klasifikasiRaw} (kosongkan "" hanya jika sama sekali tidak ada yang berkaitan)
 
 Kembalikan HANYA JSON tanpa markdown atau penjelasan tambahan.`;
 
