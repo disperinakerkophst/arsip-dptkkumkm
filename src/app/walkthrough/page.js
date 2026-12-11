@@ -364,8 +364,8 @@ export default function WalkthroughPage() {
   if (authLoading || !user) return <div style={{ padding: '4rem', textAlign: 'center' }}>Memuat...</div>;
 
   return (
-    <div className="card" style={{ maxWidth: '900px', margin: '2rem auto', padding: '3rem' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '1.5rem' }}>
+    <div className="card walkthrough-card" style={{ maxWidth: '900px', margin: '2rem auto', padding: '3rem' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '2rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '1.5rem' }}>
         <div>
           <h1 style={{ margin: 0, fontSize: '1.75rem', color: 'var(--primary)' }}>Panduan Sistem</h1>
           <p style={{ margin: '0.25rem 0 0 0', color: 'var(--text-muted)' }}>Dokumen Panduan Fitur & Manfaat Sistem Arsip Digital</p>

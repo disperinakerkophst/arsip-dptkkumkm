@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { getList, createItem, reserveNextNoUrut, NODE_SURAT, NODE_JENIS, NODE_KLASIFIKASI } from '@/lib/firebase';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
@@ -63,6 +63,8 @@ export default function SuratBaru() {
   const [suggestedNoUrut, setSuggestedNoUrut] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [copySuccess, setCopySuccess] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const scanInputRef = useRef(null);
 
   // Set initial date to today on mount & load last used jenis/klasifikasi
   useEffect(() => {
@@ -351,6 +353,47 @@ export default function SuratBaru() {
     setTimeout(() => setCopySuccess(false), 2000);
   };
 
+  const handleScanSurat = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setScanning(true);
+    setError('');
+    setSuccess('');
+
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('jenisOptions', JSON.stringify(jenisOptions));
+      fd.append('klasifikasiOptions', JSON.stringify(klasifikasiOptions));
+
+      const res = await fetch('/api/scan-surat', {
+        method: 'POST',
+        body: fd,
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) {
+        throw new Error(result.error || 'Gagal membaca isi surat.');
+      }
+
+      const d = result.data || {};
+      setFormData((prev) => ({
+        ...prev,
+        tanggalSurat: d.tanggalSurat || prev.tanggalSurat,
+        tujuanSurat: d.tujuanSurat || prev.tujuanSurat,
+        perihal: d.perihal || prev.perihal,
+        jenisSurat: d.jenisSurat || prev.jenisSurat,
+        klasifikasiSurat: d.klasifikasiSurat || prev.klasifikasiSurat,
+      }));
+      setSuccess('Berhasil membaca isi surat! Silakan periksa kembali isian sebelum menyimpan.');
+    } catch (err) {
+      setError(err.message || 'Gagal memproses scan surat.');
+    } finally {
+      setScanning(false);
+      e.target.value = '';
+    }
+  };
+
   return (
     <div className="main-content-inner">
       <h2 className="page-title">Penginputan Surat Baru</h2>
@@ -363,6 +406,52 @@ export default function SuratBaru() {
 
         {error && <div className="alert alert-error">{error}</div>}
         {success && <div className="alert alert-success">{success}</div>}
+
+        {/* SCAN SURAT OTOMATIS (KAMERA HP / FILE DESKTOP) */}
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '0.75rem',
+            padding: '0.9rem 1.1rem',
+            marginBottom: '1.25rem',
+            borderRadius: '12px',
+            background: 'rgba(26, 115, 232, 0.08)',
+            border: '1px dashed rgba(26, 115, 232, 0.4)',
+          }}
+        >
+          <div>
+            <strong style={{ fontSize: '0.9rem', color: 'var(--primary)', display: 'block' }}>
+              Scan Surat Otomatis
+            </strong>
+            <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+              Foto surat (kamera HP) atau pilih file gambar/PDF (desktop) untuk mengisi form otomatis.
+            </span>
+          </div>
+          <input
+            ref={scanInputRef}
+            type="file"
+            accept="image/*,.pdf"
+            capture="environment"
+            onChange={handleScanSurat}
+            style={{ display: 'none' }}
+          />
+          <button
+            type="button"
+            disabled={scanning}
+            onClick={() => scanInputRef.current?.click()}
+            className="btn-primary"
+            style={{ width: 'auto', padding: '0.55rem 1.1rem', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '0.45rem' }}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+              <circle cx="12" cy="13" r="4" />
+            </svg>
+            {scanning ? 'Membaca Surat...' : 'Scan / Pilih File'}
+          </button>
+        </div>
         
         <form onSubmit={handleSubmit}>
           <div className="form-row-grid">

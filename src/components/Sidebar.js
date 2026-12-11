@@ -250,9 +250,9 @@ export default function Sidebar() {
         {/* 2. Manajemen Surat */}
         <div 
           className="nav-item-container"
-          onMouseEnter={() => setOpenDropdown('surat')}
-          onMouseLeave={() => setOpenDropdown(null)}
-          onClick={() => { if(window.innerWidth <= 768) setOpenDropdown(openDropdown === 'surat' ? null : 'surat'); }}
+          onMouseEnter={() => { if (typeof window !== 'undefined' && window.innerWidth > 768) setOpenDropdown('surat'); }}
+          onMouseLeave={() => { if (typeof window !== 'undefined' && window.innerWidth > 768) setOpenDropdown(null); }}
+          onClick={() => { if (typeof window !== 'undefined' && window.innerWidth <= 768) setOpenDropdown(openDropdown === 'surat' ? null : 'surat'); }}
         >
           <div className={`nav-link ${(pathname === '/surat-baru' || pathname === '/template-surat' || pathname.includes('#tabel-riwayat')) ? 'active' : ''}`}>
             Manajemen Surat
@@ -296,9 +296,9 @@ export default function Sidebar() {
         {user && role === 'superadmin' && (
           <div 
             className="nav-item-container"
-            onMouseEnter={() => setOpenDropdown('sistem')}
-            onMouseLeave={() => setOpenDropdown(null)}
-            onClick={() => { if(window.innerWidth <= 768) setOpenDropdown(openDropdown === 'sistem' ? null : 'sistem'); }}
+            onMouseEnter={() => { if (typeof window !== 'undefined' && window.innerWidth > 768) setOpenDropdown('sistem'); }}
+            onMouseLeave={() => { if (typeof window !== 'undefined' && window.innerWidth > 768) setOpenDropdown(null); }}
+            onClick={() => { if (typeof window !== 'undefined' && window.innerWidth <= 768) setOpenDropdown(openDropdown === 'sistem' ? null : 'sistem'); }}
           >
             <div className={`nav-link ${(pathname === '/pengguna' || pathname === '/pengaturan' || pathname === '/audit-log') ? 'active' : ''}`}>
               Pengaturan Sistem
@@ -406,6 +406,7 @@ export default function Sidebar() {
                    style={{ position: 'fixed', inset: 0, zIndex: 999 }}
                  />
                  <div
+                   className="notif-popover"
                    style={{
                      position: 'absolute',
                      top: 'calc(100% + 12px)',

@@ -1,8 +1,9 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { getList, createItem, clearNode, NODE_AUDIT, NODE_SURAT } from '@/lib/firebase';
+import { getList, createItem, clearNode, formatExportTimestamp, NODE_AUDIT, NODE_SURAT, NODE_JENIS, NODE_KLASIFIKASI, NODE_USERS } from '@/lib/firebase';
 import { useAuth } from '@/context/AuthContext';
 import { useRouter } from 'next/navigation';
+import { logActivity } from '@/lib/audit';
 
 export default function AuditLogPage() {
   const { user, role, loading: authLoading } = useAuth();
@@ -11,6 +12,7 @@ export default function AuditLogPage() {
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isClearing, setIsClearing] = useState(false);
+  const [backingUp, setBackingUp] = useState(false);
   const [isRestoring, setIsRestoring] = useState(null); // stores log ID being restored
   const [error, setError] = useState('');
   const [mounted, setMounted] = useState(false);
@@ -91,6 +93,42 @@ export default function AuditLogPage() {
       setError('Gagal memuat data audit log. Pastikan koneksi stabil.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleBackupDatabase = async () => {
+    setBackingUp(true);
+    setError('');
+    try {
+      const [surat, jenis, klasifikasi, auditLogs, users] = await Promise.all([
+        getList(NODE_SURAT),
+        getList(NODE_JENIS),
+        getList(NODE_KLASIFIKASI),
+        getList(NODE_AUDIT),
+        getList(NODE_USERS),
+      ]);
+
+      const backupPayload = {
+        exportedAt: new Date().toISOString(),
+        data: { surat, jenis_surat: jenis, klasifikasi_surat: klasifikasi, auditLogs, users },
+      };
+
+      const blob = new Blob([JSON.stringify(backupPayload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Backup_SPDO_${formatExportTimestamp()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+
+      await logActivity(user?.name, 'Mengunduh backup database JSON');
+      fetchLogs();
+    } catch (err) {
+      setError('Gagal membuat backup: ' + err.message);
+    } finally {
+      setBackingUp(false);
     }
   };
 
@@ -206,21 +244,45 @@ export default function AuditLogPage() {
           </p>
         </div>
 
-        <button 
-          onClick={handleClearLogs} 
-          disabled={isClearing || logs.length === 0}
-          className="btn-primary"
-          style={{ 
-            backgroundColor: 'rgba(242, 184, 181, 0.1)', 
-            color: 'var(--error)', 
-            border: '1px solid rgba(242, 184, 181, 0.3)',
-            width: 'auto',
-            padding: '0.6rem 1.25rem',
-            fontSize: '0.85rem'
-          }}
-        >
-          {isClearing ? 'Membersihkan...' : 'Kosongkan Seluruh Riwayat'}
-        </button>
+        <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={handleBackupDatabase}
+            disabled={backingUp}
+            className="btn-primary"
+            style={{
+              width: 'auto',
+              padding: '0.6rem 1.25rem',
+              fontSize: '0.85rem',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.45rem',
+            }}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            {backingUp ? 'Menyiapkan Backup...' : 'Backup Database (JSON)'}
+          </button>
+
+          <button 
+            onClick={handleClearLogs} 
+            disabled={isClearing || logs.length === 0}
+            className="btn-primary"
+            style={{ 
+              backgroundColor: 'rgba(242, 184, 181, 0.1)', 
+              color: 'var(--error)', 
+              border: '1px solid rgba(242, 184, 181, 0.3)',
+              width: 'auto',
+              padding: '0.6rem 1.25rem',
+              fontSize: '0.85rem'
+            }}
+          >
+            {isClearing ? 'Membersihkan...' : 'Kosongkan Seluruh Riwayat'}
+          </button>
+        </div>
       </div>
 
       <div style={{ marginBottom: '1.5rem', display: 'flex', gap: '1rem' }}>
