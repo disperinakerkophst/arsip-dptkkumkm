@@ -353,15 +353,60 @@ export default function SuratBaru() {
     setTimeout(() => setCopySuccess(false), 2000);
   };
 
+  const compressImageFile = (file, maxSize = 1600, quality = 0.8) =>
+    new Promise((resolve) => {
+      if (!file.type.startsWith('image/')) {
+        resolve(file);
+        return;
+      }
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        let { width, height } = img;
+        if (width > maxSize || height > maxSize) {
+          if (width > height) {
+            height = Math.round((height * maxSize) / width);
+            width = maxSize;
+          } else {
+            width = Math.round((width * maxSize) / height);
+            height = maxSize;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+        canvas.toBlob(
+          (blob) => {
+            if (blob && blob.size < file.size) {
+              resolve(new File([blob], file.name.replace(/\.\w+$/, '.jpg'), { type: 'image/jpeg' }));
+            } else {
+              resolve(file);
+            }
+          },
+          'image/jpeg',
+          quality
+        );
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        resolve(file);
+      };
+      img.src = url;
+    });
+
   const handleScanSurat = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const rawFile = e.target.files?.[0];
+    if (!rawFile) return;
 
     setScanning(true);
     setError('');
     setSuccess('');
 
     try {
+      const file = await compressImageFile(rawFile);
       const fd = new FormData();
       fd.append('file', file);
       fd.append('jenisOptions', JSON.stringify(jenisOptions));
@@ -371,6 +416,13 @@ export default function SuratBaru() {
         method: 'POST',
         body: fd,
       });
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        if (res.status === 413) {
+          throw new Error('Ukuran file terlalu besar. Silakan gunakan foto/file yang lebih kecil (maks. 4 MB).');
+        }
+        throw new Error(`Server mengembalikan respons tidak valid (HTTP ${res.status}).`);
+      }
       const result = await res.json();
       if (!res.ok || !result.success) {
         throw new Error(result.error || 'Gagal membaca isi surat.');
