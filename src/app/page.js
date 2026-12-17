@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { logActivity } from '@/lib/audit';
-import { PieChart, Pie, Cell, Sector, ResponsiveContainer, Tooltip as RechartsTooltip } from 'recharts';
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, ResponsiveContainer, Tooltip as RechartsTooltip } from 'recharts';
 
 // Elegant SVG Icons
 const IconEye = () => (
@@ -79,6 +79,7 @@ export default function Home() {
   const [dashboardStats, setDashboardStats] = useState({ tahunIni: 0, bulanIni: 0, hariIni: 0, lastNumber: '-', loading: true });
   const [activities, setActivities] = useState([]);
   const [pieData, setPieData] = useState([]);
+  const [monthlyJenisData, setMonthlyJenisData] = useState([]);
   const [activePieIndex, setActivePieIndex] = useState(null);
   const [jenisOptions, setJenisOptions] = useState([{ label: 'Semua Jenis', value: '' }]);
   const [showFilters, setShowFilters] = useState(false);
@@ -175,6 +176,23 @@ export default function Home() {
       });
       const formattedPie = Object.keys(typeCounts).map(k => ({ name: k, value: typeCounts[k] })).sort((a,b)=>b.value - a.value).slice(0, 5);
       setPieData(formattedPie);
+
+      const bulanNames = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+      const topJenisKeys = formattedPie.map(item => item.name);
+      const monthRows = bulanNames.map(name => {
+        const row = { name };
+        topJenisKeys.forEach(k => { row[k] = 0; });
+        return row;
+      });
+      yearDocs.forEach(doc => {
+        if (doc.tanggalSurat && doc.jenisSurat && topJenisKeys.includes(doc.jenisSurat)) {
+          const m = new Date(doc.tanggalSurat).getMonth();
+          if (!isNaN(m) && m >= 0 && m < 12) {
+            monthRows[m][doc.jenisSurat] += 1;
+          }
+        }
+      });
+      setMonthlyJenisData(monthRows);
     } catch (e) {
       console.error('Failed to load dashboard stats', e);
       setDashboardStats(prev => ({ ...prev, loading: false }));
@@ -556,44 +574,65 @@ export default function Home() {
             <div style={{ flex: 1, width: '100%', minHeight: '320px', display: 'flex', flexDirection: 'column' }}>
               {pieData.length > 0 ? (
                 <>
-                  <div style={{ height: '220px', width: '100%' }}>
+                  <div style={{ height: '230px', width: '100%' }}>
                     <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie 
-                           data={pieData} 
-                           cx="50%" 
-                           cy="50%" 
-                           innerRadius={68} 
-                           outerRadius={96} 
-                           paddingAngle={4} 
-                           dataKey="value"
-                           stroke="none"
-                           activeIndex={activePieIndex ?? undefined}
-                           activeShape={(props) => (
-                             <Sector
-                               {...props}
-                               outerRadius={props.outerRadius + 9}
-                               style={{ transition: 'all 0.2s ease', cursor: 'pointer', filter: 'drop-shadow(0 4px 10px rgba(0,0,0,0.22))' }}
-                             />
-                           )}
-                           onMouseEnter={(_, index) => setActivePieIndex(index)}
-                           onMouseLeave={() => setActivePieIndex(null)}
-                        >
-                          {pieData.map((entry, index) => (
-                            <Cell
-                              key={`cell-${index}`}
-                              fill={COLORS[index % COLORS.length]}
-                              fillOpacity={activePieIndex === null || activePieIndex === index ? 1 : 0.4}
-                              style={{ transition: 'fill-opacity 0.2s ease' }}
-                            />
+                      <AreaChart data={monthlyJenisData} margin={{ top: 14, right: 16, left: -12, bottom: 4 }}>
+                        <defs>
+                          {pieData.map((_, idx) => (
+                            <linearGradient key={`grad-${idx}`} id={`jenisGrad${idx}`} x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="5%" stopColor={COLORS[idx % COLORS.length]} stopOpacity={0.32} />
+                              <stop offset="95%" stopColor={COLORS[idx % COLORS.length]} stopOpacity={0.02} />
+                            </linearGradient>
                           ))}
-                        </Pie>
-                        <RechartsTooltip 
-                           formatter={(value, name) => [value, jenisMap[name] || `Lainnya (${name})`]}
-                           contentStyle={{ backgroundColor: 'rgba(30, 31, 32, 0.95)', border: '1px solid #444746', borderRadius: '8px', color: '#fff', backdropFilter: 'blur(10px)' }}
-                           itemStyle={{ color: '#E3E3E3' }}
+                        </defs>
+                        <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.15)" vertical={false} />
+                        <XAxis
+                          dataKey="name"
+                          tick={{ fontSize: 11, fill: 'var(--text-muted)', fontWeight: 600 }}
+                          axisLine={false}
+                          tickLine={false}
                         />
-                      </PieChart>
+                        <YAxis
+                          allowDecimals={false}
+                          tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+                          axisLine={false}
+                          tickLine={false}
+                          width={34}
+                        />
+                        <RechartsTooltip
+                          formatter={(value, name) => [`${value} surat`, name]}
+                          contentStyle={{
+                            backgroundColor: 'rgba(30, 31, 32, 0.95)',
+                            border: '1px solid #444746',
+                            borderRadius: '10px',
+                            color: '#fff',
+                            backdropFilter: 'blur(10px)'
+                          }}
+                          itemStyle={{ color: '#E3E3E3' }}
+                          labelStyle={{ color: '#A8C7FA', fontWeight: 700, marginBottom: '2px' }}
+                        />
+                        {pieData.map((entry, idx) => {
+                          const isHighlighted = activePieIndex === null || activePieIndex === idx;
+                          const isFocused = activePieIndex === idx;
+                          return (
+                            <Area
+                              key={entry.name}
+                              type="monotone"
+                              dataKey={entry.name}
+                              name={jenisMap[entry.name] || entry.name}
+                              stroke={COLORS[idx % COLORS.length]}
+                              strokeWidth={isFocused ? 4 : isHighlighted ? 2.5 : 1.5}
+                              strokeOpacity={isHighlighted ? 1 : 0.18}
+                              fill={`url(#jenisGrad${idx})`}
+                              fillOpacity={isFocused ? 1 : isHighlighted ? 0.7 : 0.08}
+                              dot={isHighlighted ? { r: isFocused ? 5 : 3.5, fill: COLORS[idx % COLORS.length], stroke: '#ffffff', strokeWidth: 1.5 } : false}
+                              activeDot={{ r: 6, fill: COLORS[idx % COLORS.length], stroke: '#ffffff', strokeWidth: 2 }}
+                              onMouseEnter={() => setActivePieIndex(idx)}
+                              onMouseLeave={() => setActivePieIndex(null)}
+                            />
+                          );
+                        })}
+                      </AreaChart>
                     </ResponsiveContainer>
                   </div>
                   

@@ -5,7 +5,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useRouter } from 'next/navigation';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip as RechartsTooltip } from 'recharts';
+import { PieChart, Pie, Cell, BarChart, Bar, AreaChart, Area, CartesianGrid, XAxis, YAxis, ResponsiveContainer, Tooltip as RechartsTooltip } from 'recharts';
 
 const BULAN = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -562,6 +562,33 @@ export default function LaporanPage() {
     .sort((a, b) => b.value - a.value)
     .slice(0, 5);
 
+  const jenisCounts = {};
+  allDocsForReport.forEach(doc => {
+    const j = doc.jenisSurat || 'Lainnya';
+    jenisCounts[j] = (jenisCounts[j] || 0) + 1;
+  });
+  const jenisLabelMap = Object.fromEntries(jenisSuratList.map(j => [j.code, j.label]));
+  const topJenisList = Object.keys(jenisCounts)
+    .map(k => ({ name: k, fullName: jenisLabelMap[k] || k, value: jenisCounts[k] }))
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 5);
+  const bulanNames = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  const topJenisKeys = topJenisList.map(item => item.name);
+  const jenisLineData = bulanNames.map(name => {
+    const row = { name };
+    topJenisKeys.forEach(k => { row[k] = 0; });
+    return row;
+  });
+  allDocsForReport.forEach(doc => {
+    const j = doc.jenisSurat || 'Lainnya';
+    if (doc.tanggalSurat && topJenisKeys.includes(j)) {
+      const m = new Date(doc.tanggalSurat).getMonth();
+      if (!isNaN(m) && m >= 0 && m < 12) {
+        jenisLineData[m][j] += 1;
+      }
+    }
+  });
+
   return (
     <div className="card" style={{ maxWidth: '1200px', margin: '0 auto' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem', marginBottom: '2rem' }}>
@@ -688,6 +715,73 @@ export default function LaporanPage() {
               )}
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Grafik Line Chart Distribusi Jenis Surat */}
+      {!loading && (
+        <div style={{ background: 'rgba(255,255,255,0.02)', padding: '1.5rem', borderRadius: '16px', border: '1px solid var(--border-color)', marginBottom: '2rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+            <h4 style={{ margin: 0 }}>Distribusi Jenis Surat</h4>
+            <span className="badge" style={{ background: 'rgba(26, 115, 232, 0.12)', color: 'var(--primary)', fontWeight: 'bold' }}>Line Chart</span>
+          </div>
+          {topJenisList.length > 0 ? (
+            <div style={{ height: '240px', width: '100%' }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={jenisLineData} margin={{ top: 14, right: 16, left: -12, bottom: 4 }}>
+                  <defs>
+                    {topJenisList.map((_, idx) => (
+                      <linearGradient key={`lap-grad-${idx}`} id={`laporanJenisGrad${idx}`} x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor={CHART_COLORS[idx % CHART_COLORS.length]} stopOpacity={0.32} />
+                        <stop offset="95%" stopColor={CHART_COLORS[idx % CHART_COLORS.length]} stopOpacity={0.02} />
+                      </linearGradient>
+                    ))}
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.15)" vertical={false} />
+                  <XAxis
+                    dataKey="name"
+                    tick={{ fontSize: 11, fill: 'var(--text-muted)', fontWeight: 600 }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    allowDecimals={false}
+                    tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+                    axisLine={false}
+                    tickLine={false}
+                    width={34}
+                  />
+                  <RechartsTooltip
+                    formatter={(value, name) => [`${value} surat`, name]}
+                    contentStyle={{
+                      backgroundColor: 'rgba(30, 31, 32, 0.95)',
+                      border: '1px solid #444746',
+                      borderRadius: '10px',
+                      color: '#fff',
+                      backdropFilter: 'blur(10px)'
+                    }}
+                    itemStyle={{ color: '#E3E3E3' }}
+                    labelStyle={{ color: '#A8C7FA', fontWeight: 700, marginBottom: '2px' }}
+                  />
+                  {topJenisList.map((entry, idx) => (
+                    <Area
+                      key={entry.name}
+                      type="monotone"
+                      dataKey={entry.name}
+                      name={entry.fullName}
+                      stroke={CHART_COLORS[idx % CHART_COLORS.length]}
+                      strokeWidth={2.5}
+                      fill={`url(#laporanJenisGrad${idx})`}
+                      dot={{ r: 3.5, fill: CHART_COLORS[idx % CHART_COLORS.length], stroke: '#ffffff', strokeWidth: 1.5 }}
+                      activeDot={{ r: 6, fill: CHART_COLORS[idx % CHART_COLORS.length], stroke: '#ffffff', strokeWidth: 2 }}
+                    />
+                  ))}
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '160px', color: 'var(--text-muted)' }}>Belum ada data jenis surat</div>
+          )}
         </div>
       )}
 
