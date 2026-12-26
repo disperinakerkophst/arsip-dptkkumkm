@@ -16,6 +16,15 @@ export default function WalkthroughPage() {
   }, [user, authLoading, router]);
 
   const handleDownloadPDF = () => {
+    const link = document.createElement('a');
+    link.href = '/Panduan_Aplikasi_SPDO.pdf';
+    link.download = 'Panduan_Aplikasi_SPDO.pdf';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const handleDownloadLegacyPDF = () => {
     // Enable compression to keep file size small while maintaining quality
     const doc = new jsPDF({
       orientation: 'p',

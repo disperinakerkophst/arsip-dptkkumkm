@@ -77,6 +77,7 @@ export default function Home() {
   
   // Dashboard State
   const [dashboardStats, setDashboardStats] = useState({ tahunIni: 0, bulanIni: 0, hariIni: 0, lastNumber: '-', loading: true });
+  const suratCacheRef = useRef({ data: null, ts: 0 });
   const [activities, setActivities] = useState([]);
   const [pieData, setPieData] = useState([]);
   const [monthlyJenisData, setMonthlyJenisData] = useState([]);
@@ -144,12 +145,41 @@ export default function Home() {
       const monthDocs = allSurat.filter(doc => doc.tanggalSurat && new Date(doc.tanggalSurat).getTime() >= startOfMonthMs);
       const dayDocs = allSurat.filter(doc => doc.tanggalSurat && new Date(doc.tanggalSurat).getTime() >= startOfDayMs);
 
+      const nowDate = new Date();
+      const prevYearStartMs = new Date(nowDate.getFullYear() - 1, 0, 1).getTime();
+      const prevMonthStartMs = new Date(nowDate.getFullYear(), nowDate.getMonth() - 1, 1).getTime();
+      const prevDayStartMs = new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate() - 1).getTime();
+
+      const prevYearCount = allSurat.filter(doc => {
+        if (!doc.tanggalSurat) return false;
+        const t = new Date(doc.tanggalSurat).getTime();
+        return t >= prevYearStartMs && t < startOfYearMs;
+      }).length;
+      const prevMonthCount = allSurat.filter(doc => {
+        if (!doc.tanggalSurat) return false;
+        const t = new Date(doc.tanggalSurat).getTime();
+        return t >= prevMonthStartMs && t < startOfMonthMs;
+      }).length;
+      const prevDayCount = allSurat.filter(doc => {
+        if (!doc.tanggalSurat) return false;
+        const t = new Date(doc.tanggalSurat).getTime();
+        return t >= prevDayStartMs && t < startOfDayMs;
+      }).length;
+
+      const calcPct = (curr, prev) => {
+        if (prev === 0) return curr > 0 ? 100 : 0;
+        return Math.round(((curr - prev) / prev) * 100);
+      };
+
       const sortedByNoUrut = [...allSurat].sort((a, b) => String(b.noUrut || '').localeCompare(String(a.noUrut || '')));
 
       setDashboardStats({
         tahunIni: yearDocs.length,
         bulanIni: monthDocs.length,
         hariIni: dayDocs.length,
+        tahunPct: calcPct(yearDocs.length, prevYearCount),
+        bulanPct: calcPct(monthDocs.length, prevMonthCount),
+        hariPct: calcPct(dayDocs.length, prevDayCount),
         lastNumber: sortedByNoUrut.length > 0 ? sortedByNoUrut[0].nomorSurat : '-',
         loading: false
       });
@@ -211,7 +241,13 @@ export default function Home() {
   const fetchSurat = async (currentPage) => {
     try {
       setLoading(true);
-      const allSurat = await getList(NODE_SURAT);
+      const cache = suratCacheRef.current;
+      const allSurat = cache.data && Date.now() - cache.ts < 15000
+        ? cache.data
+        : await getList(NODE_SURAT);
+      if (!cache.data || Date.now() - cache.ts >= 15000) {
+        suratCacheRef.current = { data: allSurat, ts: Date.now() };
+      }
 
       const toMsSafe = (dateStr) => {
         if (!dateStr) return null;
@@ -499,7 +535,7 @@ export default function Home() {
                   );
                 })()}
               </span>
-              <span>Halo! {greeting}, <span className="username-reveal" style={{ color: 'var(--primary)' }}>{user.name}!</span></span>
+              <span>Halo! {greeting}, <Link href="/profil" title="Lihat Profil Bidang & Statistik Surat" className="username-reveal" style={{ color: 'var(--primary)', textDecoration: 'none', cursor: 'pointer' }}>{user.name}!</Link></span>
             </h3>
             <p style={{ color: 'var(--text-muted)', marginTop: '0.5rem' }}>
               Pantau aktivitas surat menyurat harian Anda di sini.
@@ -532,7 +568,12 @@ export default function Home() {
                 boxShadow: '0 4px 14px rgba(26, 115, 232, 0.08)',
               }}
             >
-              <div className="stats-label" style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '600' }}>Total (Tahun Ini)</div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem' }}>
+                <div className="stats-label" style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '600' }}>Total (Tahun Ini)</div>
+                <span style={{ fontSize: '0.68rem', fontWeight: '700', padding: '0.15rem 0.45rem', borderRadius: '999px', background: (dashboardStats.tahunPct || 0) >= 0 ? 'rgba(16, 185, 129, 0.14)' : 'rgba(239, 68, 68, 0.14)', color: (dashboardStats.tahunPct || 0) >= 0 ? '#10b981' : '#ef4444' }}>
+                  {(dashboardStats.tahunPct || 0) >= 0 ? `+${dashboardStats.tahunPct || 0}%` : `${dashboardStats.tahunPct}%`}
+                </span>
+              </div>
               <div className="stats-value" style={{ fontSize: '1.75rem', color: '#1a73e8', fontWeight: '800', marginTop: '0.35rem' }}>{dashboardStats.tahunIni}</div>
             </div>
             <div
@@ -546,7 +587,12 @@ export default function Home() {
                 boxShadow: '0 4px 14px rgba(59, 130, 246, 0.08)',
               }}
             >
-              <div className="stats-label" style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '600' }}>Total (Bulan Ini)</div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem' }}>
+                <div className="stats-label" style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '600' }}>Total (Bulan Ini)</div>
+                <span style={{ fontSize: '0.68rem', fontWeight: '700', padding: '0.15rem 0.45rem', borderRadius: '999px', background: (dashboardStats.bulanPct || 0) >= 0 ? 'rgba(16, 185, 129, 0.14)' : 'rgba(239, 68, 68, 0.14)', color: (dashboardStats.bulanPct || 0) >= 0 ? '#10b981' : '#ef4444' }}>
+                  {(dashboardStats.bulanPct || 0) >= 0 ? `+${dashboardStats.bulanPct || 0}%` : `${dashboardStats.bulanPct}%`}
+                </span>
+              </div>
               <div className="stats-value" style={{ fontSize: '1.75rem', color: '#3b82f6', fontWeight: '800', marginTop: '0.35rem' }}>{dashboardStats.bulanIni}</div>
             </div>
             <div
@@ -560,7 +606,12 @@ export default function Home() {
                 boxShadow: '0 4px 14px rgba(14, 165, 233, 0.08)',
               }}
             >
-              <div className="stats-label" style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '600' }}>Total (Hari Ini)</div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem' }}>
+                <div className="stats-label" style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '600' }}>Total (Hari Ini)</div>
+                <span style={{ fontSize: '0.68rem', fontWeight: '700', padding: '0.15rem 0.45rem', borderRadius: '999px', background: (dashboardStats.hariPct || 0) >= 0 ? 'rgba(16, 185, 129, 0.14)' : 'rgba(239, 68, 68, 0.14)', color: (dashboardStats.hariPct || 0) >= 0 ? '#10b981' : '#ef4444' }}>
+                  {(dashboardStats.hariPct || 0) >= 0 ? `+${dashboardStats.hariPct || 0}%` : `${dashboardStats.hariPct}%`}
+                </span>
+              </div>
               <div className="stats-value" style={{ fontSize: '1.75rem', color: '#0ea5e9', fontWeight: '800', marginTop: '0.35rem' }}>{dashboardStats.hariIni}</div>
             </div>
           </div>
@@ -902,7 +953,7 @@ export default function Home() {
                         </div>
                       </td>
                     <td data-label="Nomor Surat" style={{ fontWeight: '600', color: 'var(--primary)', fontSize: '0.9rem' }}>
-                      {surat.nomorSurat}
+                      {surat.nomorSurat ? surat.nomorSurat.replace(/\/[A-Z0-9_-]+\/DPTKKUMKM\//, '/DPTKKUMKM/') : '-'}
                     </td>
                     <td data-label="Tanggal" style={{ fontSize: '0.85rem' }}>{surat.tanggalSurat ? formatDate(surat.tanggalSurat) : '-'}</td>
                     <td data-label="Pembuat">

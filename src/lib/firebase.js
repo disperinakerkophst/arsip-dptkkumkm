@@ -77,16 +77,53 @@ const normalizeDoc = (id, data) => ({
   $createdAt: data?.$createdAt || data?.createdAt || data?.tanggal || data?.tanggalSurat || '',
 });
 
+const listCache = new Map();
+const inFlightList = new Map();
+const LIST_CACHE_TTL_MS = 20000;
+
+export const invalidateListCache = (nodePath) => {
+  if (nodePath) {
+    listCache.delete(nodePath);
+    inFlightList.delete(nodePath);
+  } else {
+    listCache.clear();
+    inFlightList.clear();
+  }
+};
+
 /**
  * Mengambil seluruh item dari node Firebase Realtime Database dan menormalisasi formatnya.
+ * Menggunakan cache in-memory singkat & deduplikasi request paralel agar pemuatan awal jauh lebih cepat.
  */
 export const getList = async (nodePath) => {
-  const db = requireRtdb();
-  const snapshot = await get(ref(db, nodePath));
-  if (!snapshot.exists()) return [];
-  const val = snapshot.val();
-  if (!val || typeof val !== 'object') return [];
-  return Object.entries(val).map(([id, item]) => normalizeDoc(id, item));
+  const cached = listCache.get(nodePath);
+  if (cached && Date.now() - cached.ts < LIST_CACHE_TTL_MS) {
+    return cached.data;
+  }
+  if (inFlightList.has(nodePath)) {
+    return inFlightList.get(nodePath);
+  }
+
+  const promise = (async () => {
+    const db = requireRtdb();
+    const snapshot = await get(ref(db, nodePath));
+    let result = [];
+    if (snapshot.exists()) {
+      const val = snapshot.val();
+      if (val && typeof val === 'object') {
+        result = Object.entries(val).map(([id, item]) => normalizeDoc(id, item));
+      }
+    }
+    listCache.set(nodePath, { data: result, ts: Date.now() });
+    return result;
+  })();
+
+  inFlightList.set(nodePath, promise);
+  try {
+    return await promise;
+  } finally {
+    inFlightList.delete(nodePath);
+  }
 };
 
 /**
