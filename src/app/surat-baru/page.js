@@ -521,15 +521,25 @@ export default function SuratBaru() {
               />
             </div>
             <div className="form-group">
-              <label>Nomor Urut *</label>
+              <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+                <span>Nomor Urut *</span>
+                <span style={{ fontSize: '0.68rem', fontWeight: '700', padding: '0.12rem 0.45rem', borderRadius: '999px', background: 'rgba(26, 115, 232, 0.12)', color: 'var(--primary)' }}>
+                  Otomatis • Bisa Diedit
+                </span>
+              </label>
               <input 
                 type="text" 
                 name="noUrut" 
+                className={duplicateWarning ? '' : 'input-auto-number'}
                 value={formData.noUrut} 
                 onChange={handleChange} 
                 placeholder="001"
                 required
-                style={duplicateWarning ? { borderColor: '#ff4444', backgroundColor: 'rgba(255,68,68,0.1)' } : {}}
+                style={
+                  duplicateWarning
+                    ? { borderColor: '#ff4444', backgroundColor: 'rgba(255,68,68,0.1)', fontWeight: '700' }
+                    : { borderColor: 'rgba(26, 115, 232, 0.38)', backgroundColor: 'rgba(26, 115, 232, 0.08)', color: 'var(--primary)', fontWeight: '700' }
+                }
                 suppressHydrationWarning
               />
               <small style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block', marginTop: '0.25rem' }}>

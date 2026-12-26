@@ -385,6 +385,40 @@ export default function WalkthroughPage() {
         </button>
       </div>
 
+      {/* PDF VIEWER PANDUAN */}
+      <section className="card" style={{ padding: '1.5rem', marginBottom: '2.5rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
+          <h2 style={{ fontSize: '1.25rem', margin: 0, display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <span style={{ width: '8px', height: '24px', background: '#10b981', borderRadius: '4px' }}></span>
+            Pratinjau Dokumen Panduan (PDF)
+          </h2>
+          <a
+            href="/Panduan_Aplikasi_SPDO.pdf"
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{
+              fontSize: '0.82rem',
+              fontWeight: '600',
+              color: 'var(--primary)',
+              textDecoration: 'none',
+              padding: '0.4rem 0.85rem',
+              borderRadius: '8px',
+              border: '1px solid rgba(26, 115, 232, 0.3)',
+              background: 'rgba(26, 115, 232, 0.08)',
+            }}
+          >
+            Buka di Tab Baru ↗
+          </a>
+        </div>
+        <div style={{ width: '100%', height: '650px', borderRadius: '12px', overflow: 'hidden', border: '1px solid var(--border-color)', background: '#1e1f20' }}>
+          <iframe
+            src="https://docs.google.com/gview?embedded=true&url=https://spdo-dptkkumkm.vercel.app/Panduan_Aplikasi_SPDO.pdf"
+            title="Panduan Aplikasi SPDO PDF"
+            style={{ width: '100%', height: '100%', border: 'none' }}
+          />
+        </div>
+      </section>
+
       {/* RIWAYAT PEMBARUAN & VERSI WEB (TERPISAH DI PALING ATAS) */}
       <section className="card" style={{ padding: '2rem', marginBottom: '2.5rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>

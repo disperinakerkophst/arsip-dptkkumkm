@@ -2221,3 +2221,16 @@ tr:hover td {
     justify-content: center;
   }
 }
+
+.input-auto-number {
+  background: rgba(26, 115, 232, 0.12) !important;
+  border: 1.5px solid rgba(26, 115, 232, 0.45) !important;
+  color: #1a73e8 !important;
+  font-weight: 700 !important;
+}
+
+[data-theme="light"] .input-auto-number {
+  background: #eaf2ff !important;
+  border: 1.5px solid #93c5fd !important;
+  color: #1d4ed8 !important;
+}
