@@ -29,7 +29,7 @@ export default function RootLayout({ children }) {
                 {children}
               </main>
               <footer className="main-footer" style={{ color: 'var(--text-main)', opacity: 0.85, fontWeight: 500 }}>
-                @2026-{new Date().getFullYear()} v2.3.0 - Dibuat Oleh JF Pranata Komputer / Diberdayakan Oleh DPTKKUMKM HST
+                @2026-{new Date().getFullYear()} v2.3.0 - Diberdayakan Oleh SEKRETARIAT DPTKKUMKM HST
               </footer>
             </div>
           </div>

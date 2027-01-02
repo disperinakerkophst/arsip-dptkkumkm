@@ -552,7 +552,8 @@ export default function Home() {
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(350px, 1fr))', gap: '1.5rem', marginBottom: '3rem' }}>
+      <div className="dashboard-main-flow">
+      <div className="dashboard-analytics-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(350px, 1fr))', gap: '1.5rem', marginBottom: '3rem' }}>
         
         {/* KOLOM KIRI: 3 Stat Cards + Pie Chart */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
@@ -778,6 +779,7 @@ export default function Home() {
         </div>
       </div>
 
+      <div className="dashboard-table-section">
       <div ref={tableRef} id="tabel-riwayat" style={{ borderTop: '1px solid var(--border-color)', margin: '3rem 0', paddingTop: '3rem' }}>
          <h2 style={{ fontSize: '1.8rem', fontWeight: '800' }}>Riwayat Surat Keluar</h2>
          <p style={{ color: 'var(--text-muted)', marginBottom: '1.5rem' }}>Eksplorasi tabel riwayat dan cari spesifik dokumen.</p>
@@ -893,6 +895,7 @@ export default function Home() {
           </div>
         ) : (
           <>
+            <div className="dashboard-table-scroll" style={{ overflowX: 'auto' }}>
             <table className="table-responsive-stack" style={{ borderCollapse: 'separate', borderSpacing: 0 }}>
               <thead>
                 <tr>
@@ -1020,6 +1023,7 @@ export default function Home() {
                 })}
               </tbody>
             </table>
+            </div>
 
             {/* PAGINATION CONTROLS */}
             <div className="pagination-controls">
@@ -1058,6 +1062,35 @@ export default function Home() {
       </div>
 
       {/* MODAL KONFIRMASI HAPUS */}
+      </div>
+      </div>
+
+      {/* 3 Tombol Melayang di Bawah Layar Mobile */}
+      <div className="mobile-floating-actions">
+        <Link href="/surat-baru" className="mobile-fab-btn mobile-fab-primary">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
+          </svg>
+          Baru
+        </Link>
+        <button
+          type="button"
+          onClick={() => tableRef.current?.scrollIntoView({ behavior: 'smooth' })}
+          className="mobile-fab-btn mobile-fab-secondary"
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
+          Cari
+        </button>
+        <Link href="/template-surat" className="mobile-fab-btn mobile-fab-secondary">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" />
+          </svg>
+          Template
+        </Link>
+      </div>
+
       {deleteModal.open && (
         <div className="modal-overlay" onClick={() => !deleteModal.deleting && setDeleteModal({ open: false, id: null, nomorSurat: '', deleting: false })}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '430px' }}>

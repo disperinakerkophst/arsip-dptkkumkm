@@ -2234,3 +2234,115 @@ tr:hover td {
   border: 1.5px solid #93c5fd !important;
   color: #1d4ed8 !important;
 }
+
+/* Mobile Dashboard Optimizations */
+.mobile-floating-actions {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .hero-section {
+    display: none !important;
+  }
+
+  .dashboard-main-flow {
+    display: flex !important;
+    flex-direction: column !important;
+    padding-bottom: 5.5rem !important;
+  }
+
+  .dashboard-analytics-grid {
+    order: 2 !important;
+    grid-template-columns: 1fr !important;
+    margin-bottom: 1.5rem !important;
+  }
+
+  .dashboard-table-section {
+    order: 1 !important;
+    margin-bottom: 1.5rem !important;
+  }
+
+  /* Tabel menyamping biasa & aman di layar mobile */
+  .dashboard-table-scroll {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    width: 100%;
+  }
+
+  .dashboard-table-scroll .table-responsive-stack {
+    display: table !important;
+    width: 100% !important;
+    min-width: 680px !important;
+  }
+
+  .dashboard-table-scroll .table-responsive-stack thead {
+    display: table-header-group !important;
+  }
+
+  .dashboard-table-scroll .table-responsive-stack tbody {
+    display: table-row-group !important;
+  }
+
+  .dashboard-table-scroll .table-responsive-stack tr {
+    display: table-row !important;
+    border: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+  }
+
+  .dashboard-table-scroll .table-responsive-stack th,
+  .dashboard-table-scroll .table-responsive-stack td {
+    display: table-cell !important;
+    text-align: left !important;
+    padding: 0.7rem 0.65rem !important;
+    white-space: nowrap !important;
+  }
+
+  .dashboard-table-scroll .table-responsive-stack td::before {
+    display: none !important;
+    content: none !important;
+  }
+
+  /* 3 Tombol Melayang di Bawah Layar Mobile */
+  .mobile-floating-actions {
+    display: flex !important;
+    position: fixed;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 90;
+    background: var(--surface, #1e1f20);
+    border: 1px solid var(--border-color, rgba(148, 163, 184, 0.25));
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.25);
+    backdrop-filter: blur(12px);
+    padding: 0.45rem 0.6rem;
+    border-radius: 999px;
+    gap: 0.45rem;
+    align-items: center;
+  }
+
+  .mobile-fab-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.5rem 0.85rem;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-decoration: none;
+    border: none;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .mobile-fab-primary {
+    background: #1a73e8;
+    color: #fff;
+  }
+
+  .mobile-fab-secondary {
+    background: rgba(148, 163, 184, 0.14);
+    color: var(--text-main);
+  }
+}
