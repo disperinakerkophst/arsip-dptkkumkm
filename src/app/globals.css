@@ -2346,3 +2346,56 @@ tr:hover td {
     color: var(--text-main);
   }
 }
+
+@media (max-width: 768px) {
+  .dashboard-greeting-card {
+    display: none !important;
+  }
+
+  .dashboard-table-scroll .table-responsive-stack td[data-label="No"],
+  .dashboard-table-scroll .table-responsive-stack td[data-label="Aksi"],
+  .dashboard-table-scroll .table-responsive-stack td[data-label="Status"],
+  .dashboard-table-scroll .table-responsive-stack td[data-label="Tanggal"],
+  .dashboard-table-scroll .table-responsive-stack td[data-label="Pembuat"],
+  .dashboard-table-scroll .table-responsive-stack td[data-label="Nomor Surat"] {
+    position: static !important;
+    text-align: left !important;
+    width: auto !important;
+    right: auto !important;
+    top: auto !important;
+  }
+
+  .mobile-floating-actions {
+    padding: 0.45rem 0.75rem !important;
+    gap: 0.65rem !important;
+  }
+
+  .mobile-fab-btn {
+    padding: 0.65rem 1.05rem !important;
+    font-size: 0.85rem !important;
+  }
+
+  .mobile-fab-center-primary {
+    width: 54px !important;
+    height: 54px !important;
+    padding: 0 !important;
+    border-radius: 50% !important;
+    background: linear-gradient(135deg, #1a73e8, #2563eb) !important;
+    color: #fff !important;
+    justify-content: center !important;
+    box-shadow: 0 6px 18px rgba(26, 115, 232, 0.42) !important;
+    margin-top: -10px !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .dashboard-analytics-grid > div {
+    min-width: 0 !important;
+  }
+
+  #tabel-riwayat {
+    margin-top: 0.5rem !important;
+    padding-top: 1rem !important;
+    border-top: none !important;
+  }
+}

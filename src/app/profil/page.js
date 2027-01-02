@@ -778,8 +778,8 @@ export default function ProfilPage() {
             Tidak ada surat yang sesuai dengan filter.
           </div>
         ) : (
-          <div className="table-responsive">
-            <table className="data-table">
+          <div className="table-responsive dashboard-table-scroll">
+            <table className="data-table table-responsive-stack">
               <thead>
                 <tr>
                   <th>No. Surat</th>

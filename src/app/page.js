@@ -1,6 +1,6 @@
 'use client';
 import { useState, useEffect, useRef } from 'react';
-import { getList, getItem, deleteItem, NODE_SURAT, NODE_AUDIT, NODE_USERS, NODE_JENIS } from '@/lib/firebase';
+import { getList, getItem, deleteItem, invalidateListCache, NODE_SURAT, NODE_AUDIT, NODE_USERS, NODE_JENIS } from '@/lib/firebase';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
@@ -278,7 +278,13 @@ export default function Home() {
         if (sortBy === 'tanggalSurat') {
           cmp = (new Date(valA || 0).getTime()) - (new Date(valB || 0).getTime());
         } else if (sortBy === 'noUrut') {
-          cmp = parseInt(valA || 0, 10) - parseInt(valB || 0, 10);
+          const yearA = a.tanggalSurat ? new Date(a.tanggalSurat).getFullYear() : 0;
+          const yearB = b.tanggalSurat ? new Date(b.tanggalSurat).getFullYear() : 0;
+          if (yearA !== yearB) {
+            cmp = yearA - yearB;
+          } else {
+            cmp = parseInt(valA || 0, 10) - parseInt(valB || 0, 10);
+          }
         } else {
           cmp = String(valA).localeCompare(String(valB), undefined, { numeric: true });
         }
@@ -487,7 +493,7 @@ export default function Home() {
 
       {/* DASHBOARD SUMMARY SECTION */}
       {user && (
-        <div className="welcome-card card">
+        <div className="welcome-card card dashboard-greeting-card">
           <div style={{ flex: 1, minWidth: '300px' }}>
             <h3 style={{ margin: 0, fontSize: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
               <span
@@ -780,9 +786,91 @@ export default function Home() {
       </div>
 
       <div className="dashboard-table-section">
-      <div ref={tableRef} id="tabel-riwayat" style={{ borderTop: '1px solid var(--border-color)', margin: '3rem 0', paddingTop: '3rem' }}>
-         <h2 style={{ fontSize: '1.8rem', fontWeight: '800' }}>Riwayat Surat Keluar</h2>
-         <p style={{ color: 'var(--text-muted)', marginBottom: '1.5rem' }}>Eksplorasi tabel riwayat dan cari spesifik dokumen.</p>
+      <div ref={tableRef} id="tabel-riwayat" style={{ borderTop: '1px solid var(--border-color)', margin: '3rem 0 1.5rem 0', paddingTop: '2.5rem' }}>
+         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+           <h2 style={{ fontSize: '1.8rem', fontWeight: '800', margin: 0 }}>Riwayat Surat Keluar</h2>
+           <button
+             type="button"
+             onClick={() => {
+               invalidateListCache(NODE_SURAT);
+               suratCacheRef.current = { data: null, ts: 0 };
+               fetchSurat(page);
+               fetchDashboardStats();
+             }}
+             style={{
+               display: 'inline-flex',
+               alignItems: 'center',
+               gap: '0.4rem',
+               padding: '0.45rem 0.85rem',
+               borderRadius: '10px',
+               border: '1px solid var(--border-color)',
+               background: 'var(--surface)',
+               color: 'var(--text-main)',
+               fontSize: '0.8rem',
+               fontWeight: '600',
+               cursor: 'pointer',
+             }}
+           >
+             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+               <polyline points="23 4 23 10 17 10" />
+               <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+             </svg>
+             Segarkan
+           </button>
+         </div>
+         <p style={{ color: 'var(--text-muted)', margin: '0.4rem 0 1rem 0' }}>Eksplorasi tabel riwayat dan cari spesifik dokumen.</p>
+         <div style={{ display: 'flex', gap: '0.5rem', overflowX: 'auto', paddingBottom: '0.25rem', WebkitOverflowScrolling: 'touch' }}>
+           {[
+             {
+               label: 'Semua',
+               active: !startDate && !endDate,
+               onClick: () => { setStartDate(''); setEndDate(''); },
+             },
+             {
+               label: 'Tahun Ini',
+               active: startDate === `${new Date().getFullYear()}-01-01` && !endDate,
+               onClick: () => { setStartDate(`${new Date().getFullYear()}-01-01`); setEndDate(''); },
+             },
+             {
+               label: 'Bulan Ini',
+               active: startDate === `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-01` && !endDate,
+               onClick: () => {
+                 const now = new Date();
+                 setStartDate(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`);
+                 setEndDate('');
+               },
+             },
+             {
+               label: 'Hari Ini',
+               active: startDate === new Date().toISOString().slice(0, 10) && endDate === new Date().toISOString().slice(0, 10),
+               onClick: () => {
+                 const today = new Date().toISOString().slice(0, 10);
+                 setStartDate(today);
+                 setEndDate(today);
+               },
+             },
+           ].map((chip) => (
+             <button
+               key={chip.label}
+               type="button"
+               onClick={chip.onClick}
+               style={{
+                 padding: '0.35rem 0.85rem',
+                 borderRadius: '999px',
+                 border: chip.active ? '1px solid var(--primary)' : '1px solid var(--border-color)',
+                 background: chip.active ? 'rgba(26, 115, 232, 0.14)' : 'var(--surface)',
+                 color: chip.active ? 'var(--primary)' : 'var(--text-muted)',
+                 fontSize: '0.78rem',
+                 fontWeight: '700',
+                 cursor: 'pointer',
+                 whiteSpace: 'nowrap',
+                 flexShrink: 0,
+               }}
+             >
+               {chip.label}
+             </button>
+           ))}
+         </div>
       </div>
 
       {/* SEARCH & FILTERS BAR */}
@@ -1067,24 +1155,23 @@ export default function Home() {
 
       {/* 3 Tombol Melayang di Bawah Layar Mobile */}
       <div className="mobile-floating-actions">
-        <Link href="/surat-baru" className="mobile-fab-btn mobile-fab-primary">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
-          </svg>
-          Baru
-        </Link>
         <button
           type="button"
           onClick={() => tableRef.current?.scrollIntoView({ behavior: 'smooth' })}
           className="mobile-fab-btn mobile-fab-secondary"
         >
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
           </svg>
           Cari
         </button>
+        <Link href="/surat-baru" className="mobile-fab-btn mobile-fab-center-primary" title="Buat Nomor Baru">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
+          </svg>
+        </Link>
         <Link href="/template-surat" className="mobile-fab-btn mobile-fab-secondary">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" />
           </svg>
           Template

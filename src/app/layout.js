@@ -6,6 +6,12 @@ import Sidebar from '@/components/Sidebar';
 export const metadata = {
   title: 'Sistem Penomoran Digital Otomatis | DPTKKUMKM HST',
   description: 'Sistem Penomoran Digital Otomatis Dinas Perindustrian, Tenaga Kerja, Koperasi dan UMKM Kabupaten Hulu Sungai Tengah',
+  manifest: '/manifest.json',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'SPDO HST',
+  },
 };
 
 export default function RootLayout({ children }) {
